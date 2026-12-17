@@ -27,14 +27,13 @@ const packageRoot = resolve(__dirname, '..');
 const packageVersion = require('../package.json').version;
 const experimentalVersion = validVersion(packageVersion);
 
-function startNotifications(args) {
+function startNotifications(args, javaHome) {
   const command = args[0] === '--debug' || /^--debug=(?:true|false)?$/i.test(args[0]) ? args.slice(1) : args;
   if (!experimentalVersion || command[0] === 'completion' || (command[0] === 'skill' && command[1] === 'install')) {
     return { emit() {} };
   }
 
-  const home = homedir();
-  const cacheFile = join(home, '.cache', 'seed4j-cli', 'update-notifications.json');
+  const cacheFile = join(homedir(), '.cache', 'seed4j-cli', 'update-notifications.json');
   const token = reserveRegistryCheck(cacheFile);
   if (token) startRegistryWorker(cacheFile, token);
 
@@ -48,7 +47,7 @@ function startNotifications(args) {
           `Seed4J CLI ${packageVersion}: experimental version ${version} is available after this work. Run npm install -g seed4j-cli@experimental to update later.`,
         );
       }
-      skillNotices(cacheFile, home);
+      skillNotices(cacheFile, javaHome);
     },
   };
 }
@@ -214,19 +213,22 @@ function notice(cacheFile, key, message) {
   }
 }
 
-function skillNotices(cacheFile, home) {
+function skillNotices(cacheFile, javaHome) {
   let manifest;
   try {
     manifest = JSON.parse(readFileSync(join(packageRoot, 'dist', 'skill-manifest.json'), 'utf8'));
   } catch {
     return;
   }
-  for (const [destination, action] of [
-    [resolve(process.cwd(), '.agents/skills/seed4j-cli'), 'seed4j skill install'],
-    [resolve(home, '.agents/skills/seed4j-cli'), 'seed4j skill install --global'],
-    [resolve(process.cwd(), '.claude/skills/seed4j-cli'), 'seed4j skill install --claude'],
-    [resolve(home, '.claude/skills/seed4j-cli'), 'seed4j skill install --claude --global'],
+  const project = process.cwd();
+  for (const [base, relative, action] of [
+    [project, '.agents/skills/seed4j-cli', 'seed4j skill install'],
+    [javaHome, '.agents/skills/seed4j-cli', 'seed4j skill install --global'],
+    [project, '.claude/skills/seed4j-cli', 'seed4j skill install --claude'],
+    [javaHome, '.claude/skills/seed4j-cli', 'seed4j skill install --claude --global'],
   ]) {
+    if (base === undefined) continue;
+    const destination = resolve(base, relative);
     try {
       if (!existsSync(destination) && !lstatAvailable(destination)) continue;
       if (lstatSync(destination).isSymbolicLink() || skillDiffers(destination, manifest)) {

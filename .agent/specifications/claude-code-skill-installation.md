@@ -45,6 +45,12 @@ and preserve sibling skills, other installations, and existing agent configurati
 the existing `Installed` and `Updated` messages on `stdout` with the selected absolute, lexically normalized path. The existing
 exit codes and `stderr` failure behavior apply to both directory conventions.
 
+At the selected scope, the installer MUST compare the physical locations of `.agents/skills` and `.claude/skills` before
+creating either directory or publishing the skill. Symbolic links in the parent paths MUST be supported when the locations
+are distinct. If the paths lead to the same directory, including a directory that has yet to be created, the command MUST
+exit with code `1`, identify both paths on `stderr`, and leave both installations untouched. A path that cannot be inspected
+MUST cause an installation failure before publication.
+
 The existing ownership and recoverable publication rules apply to the selected entry in either convention. Explicit installation
 replaces the entire selected `seed4j-cli` entry, including manual modifications and stale files. An entry that is a symbolic link
 is replaced without following its target. A failed replacement MUST follow the existing staging, restoration, and cleanup
@@ -56,6 +62,10 @@ The experimental npm launcher MUST use the four destinations in the table and th
 in the active package. An eligible notice MUST identify the differing destination and give the command from the same row of the table.
 Destination selection for the notice MUST depend on the path inspected. A caller's agent, process ancestry, and agent-specific
 environment signals MUST NOT affect the recommended command.
+
+For global checks, `<user-home>` MUST use the same CLI home derived from Java's `user.home` as the corresponding `--global`
+invocations. If the launcher cannot establish the Java home, it MUST skip the global skill checks while continuing to evaluate
+project skills and npm releases. The notification cache MUST remain under the home returned by Node's `os.homedir()`.
 
 The launcher MUST evaluate each installed destination independently. Missing destinations and identical installations produce no
 skill notice. If installations in the same scope both differ, the launcher MUST report each eligible destination separately, subject

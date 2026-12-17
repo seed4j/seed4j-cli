@@ -23,6 +23,8 @@ import java.util.stream.Stream;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.Constants;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -84,6 +86,82 @@ class AgentSkillInstallationCliIT {
         assertThat(Files.readAllBytes(installed)).isEqualTo(bundled.readAllBytes());
       }
     }
+  }
+
+  @ParameterizedTest
+  @MethodSource("installationDestinations")
+  @EnabledOnOs({ OS.LINUX, OS.MAC })
+  void shouldPreserveTheExistingSkillWhenBothConventionsShareADirectory(
+    String relativeDestination,
+    List<String> options,
+    @TempDir Path temporaryDirectory
+  ) throws Exception {
+    Files.createDirectory(temporaryDirectory.resolve("project"));
+    Files.createDirectory(temporaryDirectory.resolve("home"));
+    Path base = temporaryDirectory.resolve(Path.of(relativeDestination).getName(0));
+    Path standardSkills = base.resolve(".agents/skills");
+    Path claudeSkills = base.resolve(".claude/skills");
+    writeProjectFile(base, ".agents/skills/seed4j-cli/SKILL.md", "Existing skill\n");
+    writeProjectFile(base, ".agents/skills/seed4j-cli/extra.md", "Keep this file\n");
+    Files.createDirectory(claudeSkills.getParent());
+    Files.createSymbolicLink(claudeSkills, standardSkills);
+    Map<Path, String> filesBefore = CliFixture.projectFiles(base);
+    List<Path> entriesBefore;
+    try (Stream<Path> entries = Files.walk(base)) {
+      entriesBefore = entries.sorted().toList();
+    }
+
+    CliRunResult result = runSkillInstall(temporaryDirectory, TestCliLauncher.class, options);
+
+    assertThat(result.exitCode()).isEqualTo(1);
+    assertThat(result.stdout()).isEmpty();
+    assertThat(result.stderr()).contains(standardSkills.toString(), claudeSkills.toString(), "distinct skill directories");
+    assertThat(Files.readSymbolicLink(claudeSkills)).isEqualTo(standardSkills);
+    assertThat(CliFixture.projectFiles(base)).isEqualTo(filesBefore);
+    try (Stream<Path> entries = Files.walk(base)) {
+      assertThat(entries.sorted()).containsExactlyElementsOf(entriesBefore);
+    }
+  }
+
+  @Test
+  @EnabledOnOs({ OS.LINUX, OS.MAC })
+  void shouldRejectASharedSkillsDirectoryBeforeCreatingIt(@TempDir Path temporaryDirectory) throws Exception {
+    Path project = Files.createDirectory(temporaryDirectory.resolve("project"));
+    Files.createDirectory(temporaryDirectory.resolve("home"));
+    Path standard = Files.createDirectory(project.resolve(".agents"));
+    Path claude = Files.createSymbolicLink(project.resolve(".claude"), Path.of(".agents"));
+
+    CliRunResult result = runSkillInstall(temporaryDirectory, TestCliLauncher.class, List.of("--claude"));
+
+    assertThat(result.exitCode()).isEqualTo(1);
+    assertThat(result.stdout()).isEmpty();
+    assertThat(result.stderr()).contains(standard.resolve("skills").toString(), claude.resolve("skills").toString());
+    assertThat(Files.readSymbolicLink(claude)).isEqualTo(Path.of(".agents"));
+    try (Stream<Path> entries = Files.list(standard)) {
+      assertThat(entries).isEmpty();
+    }
+  }
+
+  @Test
+  @EnabledOnOs({ OS.LINUX, OS.MAC })
+  void shouldInstallClaudeCodeSkillThroughALinkToASeparateDirectory(@TempDir Path temporaryDirectory) throws Exception {
+    Path project = Files.createDirectory(temporaryDirectory.resolve("project"));
+    Files.createDirectory(temporaryDirectory.resolve("home"));
+    Path sharedSkills = Files.createDirectory(temporaryDirectory.resolve("shared-skills"));
+    Files.createDirectory(project.resolve(".claude"));
+    Path claudeSkills = Files.createSymbolicLink(project.resolve(".claude/skills"), sharedSkills);
+    writeProjectFile(project, ".agents/skills/seed4j-cli/SKILL.md", "Separate standard skill\n");
+    Map<Path, String> projectBefore = CliFixture.projectFiles(project);
+    Path destination = claudeSkills.resolve("seed4j-cli");
+
+    CliRunResult result = runSkillInstall(temporaryDirectory, TestCliLauncher.class, List.of("--claude"));
+
+    assertThat(result.exitCode()).withFailMessage(result.stderr()).isZero();
+    assertThat(result.stdout()).isEqualTo("Installed Seed4J CLI skill at %s.%n".formatted(destination));
+    assertThat(result.stderr()).isEmpty();
+    assertBundledTree(sharedSkills.resolve("seed4j-cli"));
+    assertThat(Files.readSymbolicLink(claudeSkills)).isEqualTo(sharedSkills);
+    assertThat(CliFixture.projectFiles(project)).isEqualTo(projectBefore);
   }
 
   @Test

@@ -51,19 +51,20 @@ try {
   assert.deepEqual(readdirSync(jarProject), ['.claude']);
   assert.deepEqual(readdirSync(jarHome), ['.claude']);
 
-  const userHome = join(temporaryRoot, 'home');
+  const javaHome = join(temporaryRoot, 'java home = override');
+  const nodeHome = join(temporaryRoot, 'node-home');
   const localProject = join(temporaryRoot, 'local-project');
   const globalWorkingDirectory = join(temporaryRoot, 'global-working-directory');
-  for (const directory of [userHome, localProject, globalWorkingDirectory]) mkdirSync(directory);
-  const javaOptions = `-Duser.home="${userHome}"`;
-  const environment = { ...process.env, HOME: userHome, JAVA_TOOL_OPTIONS: javaOptions, USERPROFILE: userHome };
+  for (const directory of [javaHome, nodeHome, localProject, globalWorkingDirectory]) mkdirSync(directory);
+  const javaOptions = `-Duser.home="${javaHome}"`;
+  const environment = { ...process.env, HOME: nodeHome, JAVA_TOOL_OPTIONS: javaOptions, USERPROFILE: nodeHome };
   const targets = [
     { cwd: localProject, destination: join(localProject, '.agents/skills/seed4j-cli'), command: 'seed4j skill install' },
-    { cwd: globalWorkingDirectory, destination: join(userHome, '.agents/skills/seed4j-cli'), command: 'seed4j skill install --global' },
+    { cwd: globalWorkingDirectory, destination: join(javaHome, '.agents/skills/seed4j-cli'), command: 'seed4j skill install --global' },
     { cwd: localProject, destination: join(localProject, '.claude/skills/seed4j-cli'), command: 'seed4j skill install --claude' },
     {
       cwd: globalWorkingDirectory,
-      destination: join(userHome, '.claude/skills/seed4j-cli'),
+      destination: join(javaHome, '.claude/skills/seed4j-cli'),
       command: 'seed4j skill install --claude --global',
     },
   ];
@@ -75,13 +76,19 @@ try {
   assert.deepEqual(readdirSync(globalWorkingDirectory), []);
   assertCanonicalSkill(targets[0].destination);
 
+  const nodeDestinations = [join(nodeHome, '.agents/skills/seed4j-cli'), join(nodeHome, '.claude/skills/seed4j-cli')];
+  for (const destination of nodeDestinations) {
+    mkdirSync(destination, { recursive: true });
+    writeFileSync(join(destination, 'SKILL.md'), 'Unrelated Node home skill\n');
+  }
+
   const metadataFile = join(packageRoot, 'package.json');
   const metadata = JSON.parse(readFileSync(metadataFile, 'utf8'));
   if (!/^\d+\.\d+\.\d+-experimental\.\d+$/.test(metadata.version)) {
     metadata.version = '1.2.0-experimental.3';
     writeFileSync(metadataFile, JSON.stringify(metadata));
   }
-  const cacheDirectory = join(userHome, '.cache/seed4j-cli');
+  const cacheDirectory = join(nodeHome, '.cache/seed4j-cli');
   mkdirSync(cacheDirectory, { recursive: true });
   const fixture = {
     seed4j,
@@ -91,6 +98,7 @@ try {
     cacheFile: join(cacheDirectory, 'update-notifications.json'),
     version: metadata.version,
     targets,
+    nodeDestinations,
     skillManifest,
   };
 
@@ -112,22 +120,21 @@ try {
 }
 
 function verifyRefresh(fixture, selected, differences) {
-  const before = fixture.targets.map(target => skillTree(target.destination));
+  const observed = [...fixture.targets.map(target => target.destination), ...fixture.nodeDestinations];
+  const before = observed.map(skillTree);
 
-  assert.equal(checkNotices(fixture), differences.map(refreshNotice).join(''));
-  assert.deepEqual(
-    fixture.targets.map(target => skillTree(target.destination)),
-    before,
-  );
+  const notices = checkNotices(fixture);
+  assert.equal(notices, differences.map(refreshNotice).join(''));
+  assert.deepEqual(observed.map(skillTree), before);
 
-  const refreshed = runSkillCommand(fixture.seed4j, selected.command, fixture.localProject, fixture.environment);
+  const selectedNotice = notices.split('\n')[differences.indexOf(selected)];
+  const [, command] = selectedNotice.match(/ After this work, run (.+) to refresh it\.$/);
+  const refreshed = runSkillCommand(fixture.seed4j, command, fixture.localProject, fixture.environment);
 
   assert.equal(refreshed.stdout, `Updated Seed4J CLI skill at ${selected.destination}.${EOL}`);
   assert.equal(noticeOutput(refreshed, fixture.javaDiagnostic), '');
-  assert.deepEqual(
-    fixture.targets.map(target => skillTree(target.destination)),
-    fixture.targets.map((target, index) => (target === selected ? fixture.skillManifest : before[index])),
-  );
+  const expected = observed.map((destination, index) => (destination === selected.destination ? fixture.skillManifest : before[index]));
+  assert.deepEqual(observed.map(skillTree), expected);
   assert.equal(
     checkNotices(fixture),
     differences
@@ -135,6 +142,7 @@ function verifyRefresh(fixture, selected, differences) {
       .map(refreshNotice)
       .join(''),
   );
+  assert.deepEqual(observed.map(skillTree), expected);
 }
 
 function checkNotices({ cacheFile, version, seed4j, localProject, environment, javaDiagnostic }) {

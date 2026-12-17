@@ -2,11 +2,13 @@ package com.seed4j.cli.command.infrastructure.secondary;
 
 import static com.seed4j.cli.command.domain.AgentSkillDiscoveryConvention.STANDARD;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.seed4j.cli.UnitTest;
 import com.seed4j.cli.bootstrap.domain.Seed4JCliHome;
 import com.seed4j.cli.bootstrap.infrastructure.primary.JavaSeed4JCliHomeReader;
 import com.seed4j.cli.command.domain.AgentSkillDiscoveryConvention;
+import com.seed4j.cli.command.domain.AgentSkillInstallationException;
 import com.seed4j.cli.command.domain.AgentSkillInstallationRequest;
 import com.seed4j.cli.command.domain.AgentSkillInstallationResult;
 import com.seed4j.cli.command.domain.AgentSkillInstallationScope;
@@ -18,6 +20,8 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -102,6 +106,44 @@ class AgentSkillContentAndScopeTest {
     try (Stream<Path> workingDirectoryEntries = Files.list(installation.workingDirectory())) {
       assertThat(workingDirectoryEntries).isEmpty();
     }
+  }
+
+  @Test
+  void shouldLeaveTheSelectedDestinationUntouchedWhenTheOtherSkillsPathIsAFile(@TempDir Path temporaryDirectory) throws IOException {
+    Path project = temporaryDirectory.resolve("project");
+    Path standardSkills = project.resolve(".agents/skills");
+    ScopedInstallation installation = scopedInstallation(project, temporaryDirectory.resolve("home"), standardSkills);
+    Path claude = Files.createDirectory(project.resolve(".claude"));
+    Path claudeSkills = Files.writeString(claude.resolve("skills"), "Existing file\n");
+    AgentSkillInstallationRequest request = new AgentSkillInstallationRequest(AgentSkillInstallationScope.LOCAL, STANDARD);
+
+    Throwable failure = catchThrowable(() -> installation.installer().install(request));
+
+    assertThat(failure)
+      .isInstanceOf(AgentSkillInstallationException.class)
+      .hasMessageContainingAll("Could not inspect skill directories", standardSkills.toString(), claudeSkills.toString());
+    assertThat(project.resolve(".agents")).doesNotExist();
+    assertThat(Files.readString(claudeSkills)).isEqualTo("Existing file\n");
+  }
+
+  @Test
+  @EnabledOnOs({ OS.LINUX, OS.MAC })
+  void shouldLeaveTheSelectedDestinationUntouchedWhenTheOtherSkillsLinkIsDangling(@TempDir Path temporaryDirectory) throws IOException {
+    Path project = temporaryDirectory.resolve("project");
+    Path standardSkills = project.resolve(".agents/skills");
+    ScopedInstallation installation = scopedInstallation(project, temporaryDirectory.resolve("home"), standardSkills);
+    Path claude = Files.createDirectory(project.resolve(".claude"));
+    Path claudeSkills = Files.createSymbolicLink(claude.resolve("skills"), Path.of("missing"));
+    AgentSkillInstallationRequest request = new AgentSkillInstallationRequest(AgentSkillInstallationScope.LOCAL, STANDARD);
+
+    Throwable failure = catchThrowable(() -> installation.installer().install(request));
+
+    assertThat(failure)
+      .isInstanceOf(AgentSkillInstallationException.class)
+      .hasMessageContainingAll("Could not inspect skill directories", standardSkills.toString(), claudeSkills.toString());
+    assertThat(project.resolve(".agents")).doesNotExist();
+    assertThat(claude.resolve("missing")).doesNotExist();
+    assertThat(Files.readSymbolicLink(claudeSkills)).isEqualTo(Path.of("missing"));
   }
 
   private static ScopedInstallation scopedInstallation(Path workingDirectory, Path userHome, Path skillsDirectory) throws IOException {

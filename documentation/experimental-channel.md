@@ -50,6 +50,9 @@ an installed tree that differs from the bundled skill and gives the refresh comm
 | `<current-working-directory>/.claude/skills/seed4j-cli` | `seed4j skill install --claude`          |
 | `<user-home>/.claude/skills/seed4j-cli`                 | `seed4j skill install --claude --global` |
 
+Global skill checks use the same CLI home as `--global`, derived from Java's `user.home`. If the launcher cannot
+determine that home, project skill checks and npm release notices remain available.
+
 The launcher checks each path independently and reports each difference at most once per rolling 24 hours. Notices are
 advisory. Running the suggested command replaces manual edits and stale files only in its selected entry. The launcher
 suppresses notices during completion generation, skill installation, and unsuccessful commands. Direct JAR invocations
@@ -79,8 +82,8 @@ The attestation result should expose an npm provenance URL and a SLSA provenance
 
 ## Update notification diagnostics
 
-The notification cache is stored at `<user-home>/.cache/seed4j-cli/update-notifications.json`. On Linux and macOS,
-read `~/.cache/seed4j-cli/update-notifications.json` with:
+The notification cache is stored at `.cache/seed4j-cli/update-notifications.json` under the home returned by Node's
+`os.homedir()`, even when Java's `user.home` differs. On Linux and macOS, read `~/.cache/seed4j-cli/update-notifications.json` with:
 
 ```bash
 cat ~/.cache/seed4j-cli/update-notifications.json
