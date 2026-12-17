@@ -7,66 +7,172 @@ import com.seed4j.cli.UnitTest;
 import com.seed4j.cli.bootstrap.domain.Seed4JCliArguments;
 import com.seed4j.cli.bootstrap.domain.Seed4JCliHome;
 import com.seed4j.cli.bootstrap.infrastructure.secondary.SpringBootLocalCliRunner;
+import com.seed4j.cli.command.infrastructure.secondary.AgentSkillInstallationFailures.FailPublication;
+import com.seed4j.module.infrastructure.secondary.git.GitTestUtil;
+import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
+import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.lib.Constants;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 @UnitTest
 class AgentSkillInstallationCliIT {
 
-  @Test
-  void shouldInstallTheSkillUnderTheProcessWorkingDirectory(@TempDir Path temporaryDirectory) throws IOException, InterruptedException {
-    IsolatedCliInvocation invocation = invokeSkillInstall(temporaryDirectory);
+  private static final List<Path> BUNDLED_FILES = List.of(
+    Path.of("SKILL.md"),
+    Path.of("references/applying-modules.md"),
+    Path.of("references/module-set-planning.md")
+  );
 
-    assertThat(invocation.result().finished()).isTrue();
-    assertThat(invocation.result().exitCode()).withFailMessage(invocation.result().output()).isZero();
-    assertThat(invocation.result().output()).contains("Installed Seed4J CLI skill at %s.".formatted(invocation.destination()));
-    try (Stream<Path> installedFiles = Files.walk(invocation.destination())) {
-      assertThat(installedFiles.filter(Files::isRegularFile).map(invocation.destination()::relativize)).containsExactlyInAnyOrder(
+  @ParameterizedTest
+  @MethodSource("installationDestinations")
+  void shouldInstallOnlyAtTheSelectedDestination(String relativeDestination, List<String> options, @TempDir Path temporaryDirectory)
+    throws Exception {
+    Files.createDirectory(temporaryDirectory.resolve("project"));
+    Files.createDirectory(temporaryDirectory.resolve("home"));
+    Path destination = temporaryDirectory.resolve(relativeDestination).toAbsolutePath().normalize();
+
+    CliRunResult result = runSkillInstall(temporaryDirectory, TestCliLauncher.class, options);
+
+    assertThat(result.exitCode()).withFailMessage(result.stderr()).isZero();
+    assertThat(result.stdout()).isEqualTo("Installed Seed4J CLI skill at %s.%n".formatted(destination));
+    assertThat(result.stderr()).isEmpty();
+    assertBundledTree(destination);
+    installationDestinations()
+      .map(arguments -> temporaryDirectory.resolve((String) arguments.get()[0]))
+      .filter(path -> !path.equals(destination))
+      .forEach(path -> assertThat(path).doesNotExist());
+  }
+
+  private static Stream<Arguments> installationDestinations() {
+    return Stream.of(
+      Arguments.of("project/.agents/skills/seed4j-cli", List.of()),
+      Arguments.of("home/.agents/skills/seed4j-cli", List.of("--global")),
+      Arguments.of("project/.claude/skills/seed4j-cli", List.of("--claude")),
+      Arguments.of("home/.claude/skills/seed4j-cli", List.of("--claude", "--global"))
+    );
+  }
+
+  private static void assertBundledTree(Path destination) throws IOException {
+    try (Stream<Path> entries = Files.walk(destination)) {
+      assertThat(entries.skip(1).map(destination::relativize)).containsExactlyInAnyOrder(
+        Path.of("references"),
         Path.of("SKILL.md"),
         Path.of("references/applying-modules.md"),
         Path.of("references/module-set-planning.md")
       );
     }
-    assertThat(invocation.userHome().resolve(".agents")).doesNotExist();
-  }
-
-  private static IsolatedCliInvocation invokeSkillInstall(Path temporaryDirectory) throws IOException, InterruptedException {
-    Path workingDirectory = temporaryDirectory.resolve("chosen-project");
-    Path userHome = temporaryDirectory.resolve("home");
-    Files.createDirectories(workingDirectory);
-    Files.createDirectories(userHome);
-    Path destination = workingDirectory.resolve(".agents/skills/seed4j-cli").toAbsolutePath().normalize();
-    CliRunResult result = runSkillInstall(workingDirectory, userHome);
-    return new IsolatedCliInvocation(userHome, destination, result);
-  }
-
-  private static CliRunResult runSkillInstall(Path workingDirectory, Path userHome) throws IOException, InterruptedException {
-    ProcessBuilder processBuilder = new ProcessBuilder(
-      javaExecutable().toString(),
-      "-Duser.home=" + userHome,
-      "-cp",
-      System.getProperty("java.class.path"),
-      TestCliLauncher.class.getName(),
-      "skill",
-      "install"
-    )
-      .directory(workingDirectory.toFile())
-      .redirectErrorStream(true);
-
-    Process process = processBuilder.start();
-    boolean finished = process.waitFor(60, TimeUnit.SECONDS);
-    String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-    if (!finished) {
-      process.destroyForcibly();
-      return new CliRunResult(false, -1, output);
+    assertThat(Files.isDirectory(destination.resolve("references"), LinkOption.NOFOLLOW_LINKS)).isTrue();
+    for (Path relativePath : BUNDLED_FILES) {
+      Path installed = destination.resolve(relativePath);
+      assertThat(Files.isRegularFile(installed, LinkOption.NOFOLLOW_LINKS)).isTrue();
+      String resource = "/skills/seed4j-cli/" + relativePath.toString().replace(File.separatorChar, '/');
+      try (InputStream bundled = Seed4JCliApp.class.getResourceAsStream(resource)) {
+        assertThat(Files.readAllBytes(installed)).isEqualTo(bundled.readAllBytes());
+      }
     }
-    return new CliRunResult(true, process.exitValue(), output);
+  }
+
+  @Test
+  void shouldRefreshOnlyTheSelectedClaudeCodeSkillAndPreserveTheProject(@TempDir Path temporaryDirectory) throws Exception {
+    Path project = Files.createDirectory(temporaryDirectory.resolve("project"));
+    Path userHome = Files.createDirectory(temporaryDirectory.resolve("home"));
+    Path destination = project.resolve(".claude/skills/seed4j-cli");
+    writeProjectFile(project, ".claude/skills/seed4j-cli/SKILL.md", "Manually modified\n");
+    writeProjectFile(project, ".claude/skills/seed4j-cli/stale.md", "Stale\n");
+    writeProjectFile(project, ".claude/skills/sibling/SKILL.md", "Sibling skill\n");
+    writeProjectFile(project, ".claude/settings.json", "{}\n");
+    writeProjectFile(project, ".agents/skills/seed4j-cli/SKILL.md", "Project standard skill\n");
+    writeProjectFile(project, ".seed4j/modules/history.json", "{\"actions\":[]}\n");
+    writeProjectFile(project, "generated.txt", "Generated project file\n");
+    writeProjectFile(userHome, ".agents/skills/seed4j-cli/SKILL.md", "User standard skill\n");
+    writeProjectFile(userHome, ".claude/skills/seed4j-cli/SKILL.md", "User Claude Code skill\n");
+    CliFixture.loadGitConfig(project);
+    GitTestUtil.execute(project, "add", "generated.txt", ".seed4j");
+    GitTestUtil.execute(project, "commit", "-m", "Initialize project");
+    Map<Path, String> projectBefore = CliFixture.projectFiles(project);
+    projectBefore.keySet().removeIf(path -> path.startsWith(project.relativize(destination)));
+    Map<Path, String> homeBefore = CliFixture.projectFiles(userHome);
+    String headBefore = gitHead(project);
+    byte[] indexBefore = Files.readAllBytes(project.resolve(".git/index"));
+
+    CliRunResult result = runSkillInstall(temporaryDirectory, TestCliLauncher.class, List.of("--claude"));
+
+    assertThat(result.exitCode()).withFailMessage(result.stderr()).isZero();
+    assertThat(result.stdout()).isEqualTo("Updated Seed4J CLI skill at %s.%n".formatted(destination));
+    assertThat(result.stderr()).isEmpty();
+    assertBundledTree(destination);
+    Map<Path, String> projectAfter = CliFixture.projectFiles(project);
+    projectAfter.keySet().removeIf(path -> path.startsWith(project.relativize(destination)));
+    assertThat(projectAfter).isEqualTo(projectBefore);
+    assertThat(CliFixture.projectFiles(userHome)).isEqualTo(homeBefore);
+    assertThat(gitHead(project)).isEqualTo(headBefore);
+    assertThat(Files.readAllBytes(project.resolve(".git/index"))).isEqualTo(indexBefore);
+  }
+
+  private static String gitHead(Path project) throws IOException {
+    try (Git git = Git.open(project.toFile())) {
+      return git.getRepository().resolve(Constants.HEAD).name();
+    }
+  }
+
+  @Test
+  void shouldRestoreTheSelectedClaudeCodeSkillAfterPublicationFails(@TempDir Path temporaryDirectory) throws Exception {
+    Path project = Files.createDirectory(temporaryDirectory.resolve("project"));
+    Files.createDirectory(temporaryDirectory.resolve("home"));
+    Path destination = project.resolve(".claude/skills/seed4j-cli");
+    writeProjectFile(project, ".claude/skills/seed4j-cli/SKILL.md", "Previous Claude Code skill\n");
+    writeProjectFile(project, ".claude/skills/seed4j-cli/references/legacy.md", "Previous reference\n");
+    writeProjectFile(project, ".agents/skills/seed4j-cli/SKILL.md", "Project standard skill\n");
+    Map<Path, String> projectBefore = CliFixture.projectFiles(project);
+
+    CliRunResult result = runSkillInstall(temporaryDirectory, FailPublication.class, List.of("--claude"));
+
+    assertThat(result.exitCode()).withFailMessage(result.stderr()).isEqualTo(1);
+    assertThat(result.stdout()).isEmpty();
+    assertThat(result.stderr()).isEqualTo("Could not install Seed4J CLI skill at %s.%n".formatted(destination));
+    assertThat(CliFixture.projectFiles(project)).isEqualTo(projectBefore);
+    try (Stream<Path> entries = Files.list(destination.getParent())) {
+      assertThat(entries).containsExactly(destination);
+    }
+  }
+
+  private static void writeProjectFile(Path base, String relativePath, String content) throws IOException {
+    Path file = base.resolve(relativePath);
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, content);
+  }
+
+  private static CliRunResult runSkillInstall(Path temporaryDirectory, Class<?> launcher, List<String> options)
+    throws IOException, InterruptedException {
+    Path stdout = temporaryDirectory.resolve("stdout");
+    Path stderr = temporaryDirectory.resolve("stderr");
+    List<String> command = new ArrayList<>(List.of(javaExecutable().toString(), "-Duser.home=" + temporaryDirectory.resolve("home")));
+    command.addAll(List.of("-cp", System.getProperty("java.class.path"), launcher.getName(), "skill", "install"));
+    command.addAll(options);
+    Process process = new ProcessBuilder(command)
+      .directory(temporaryDirectory.resolve("project").toFile())
+      .redirectOutput(stdout.toFile())
+      .redirectError(stderr.toFile())
+      .start();
+    if (!process.waitFor(60, TimeUnit.SECONDS)) {
+      process.destroyForcibly();
+      throw new AssertionError("Skill installation did not finish");
+    }
+    return new CliRunResult(process.exitValue(), Files.readString(stdout), Files.readString(stderr));
   }
 
   private static Path javaExecutable() {
@@ -82,7 +188,5 @@ class AgentSkillInstallationCliIT {
     }
   }
 
-  private record CliRunResult(boolean finished, int exitCode, String output) {}
-
-  private record IsolatedCliInvocation(Path userHome, Path destination, CliRunResult result) {}
+  private record CliRunResult(int exitCode, String stdout, String stderr) {}
 }

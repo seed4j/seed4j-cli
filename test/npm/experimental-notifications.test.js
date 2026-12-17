@@ -532,6 +532,67 @@ test('local and user-level skill differences have separate notices and refresh a
   assert.equal(readFileSync(join(global, 'SKILL.md'), 'utf8'), 'Modified skill\n');
 });
 
+for (const [scope, changed, current, action] of [
+  ['project', '.agents/skills/seed4j-cli', '.claude/skills/seed4j-cli', 'seed4j skill install'],
+  ['project', '.claude/skills/seed4j-cli', '.agents/skills/seed4j-cli', 'seed4j skill install --claude'],
+  ['home', '.agents/skills/seed4j-cli', '.claude/skills/seed4j-cli', 'seed4j skill install --global'],
+  ['home', '.claude/skills/seed4j-cli', '.agents/skills/seed4j-cli', 'seed4j skill install --claude --global'],
+]) {
+  test(`a changed ${scope} ${changed} skill reports its exact refresh command`, t => {
+    const fixture = createFixture(t);
+    fixture.registry({ experimental: '1.2.0-experimental.3' });
+    fixture.bundledSkill('Bundled skill\n');
+    const changedDestination = join(fixture[scope], changed);
+    const currentDestination = join(fixture[scope], current);
+    mkdirSync(changedDestination, { recursive: true });
+    mkdirSync(currentDestination, { recursive: true });
+    writeFileSync(join(changedDestination, 'SKILL.md'), 'Modified skill\n');
+    writeFileSync(join(currentDestination, 'SKILL.md'), 'Bundled skill\n');
+
+    const result = fixture.run(['--version']);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, 'Java result\n');
+    assert.equal(
+      result.stderr,
+      `Seed4J CLI skill at ${changedDestination} differs from the bundled skill. After this work, run ${action} to refresh it.\n`,
+    );
+    assert.equal(readFileSync(join(changedDestination, 'SKILL.md'), 'utf8'), 'Modified skill\n');
+    assert.equal(readFileSync(join(currentDestination, 'SKILL.md'), 'utf8'), 'Bundled skill\n');
+  });
+}
+
+test('two changed project skills are both reported at most once per rolling day', t => {
+  const fixture = createFixture(t);
+  const firstCheck = 1_000_000_000;
+  const day = 24 * 60 * 60 * 1000;
+  fixture.cache({ registry: { version: '1.2.0-experimental.3', checkedAt: firstCheck } });
+  fixture.registry({ experimental: '1.2.0-experimental.3' });
+  fixture.bundledSkill('Bundled skill\n');
+  const standard = join(fixture.project, '.agents/skills/seed4j-cli');
+  const claude = join(fixture.project, '.claude/skills/seed4j-cli');
+  for (const destination of [standard, claude]) {
+    mkdirSync(destination, { recursive: true });
+    writeFileSync(join(destination, 'SKILL.md'), 'Modified skill\n');
+  }
+  const expected =
+    `Seed4J CLI skill at ${standard} differs from the bundled skill. After this work, run seed4j skill install to refresh it.\n`
+    + `Seed4J CLI skill at ${claude} differs from the bundled skill. After this work, run seed4j skill install --claude to refresh it.\n`;
+
+  const first = fixture.run(['--version'], { TEST_NOW: String(firstCheck) });
+  const suppressed = fixture.run(['--version'], { TEST_NOW: String(firstCheck + day - 1) });
+  const eligible = fixture.run(['--version'], { TEST_NOW: String(firstCheck + day) });
+
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(first.stderr, expected);
+  assert.equal(suppressed.status, 0, suppressed.stderr);
+  assert.equal(suppressed.stderr, '');
+  assert.equal(eligible.status, 0, eligible.stderr);
+  assert.equal(eligible.stderr, expected);
+  assert.equal(readFileSync(join(standard, 'SKILL.md'), 'utf8'), 'Modified skill\n');
+  assert.equal(readFileSync(join(claude, 'SKILL.md'), 'utf8'), 'Modified skill\n');
+});
+
 test('missing and extra skill files are detected while an absent skill is ignored', t => {
   const fixture = createFixture(t);
   fixture.registry({ experimental: '1.2.0-experimental.3' });

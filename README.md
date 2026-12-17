@@ -62,15 +62,16 @@ install the bundled skill from the project directory so discovery stays local to
 seed4j skill install
 ```
 
-The default destination is `<current-working-directory>/.agents/skills/seed4j-cli`. A first installation prints
-`Installed Seed4J CLI skill at <absolute-path>.`; a replacement prints `Updated Seed4J CLI skill at <absolute-path>.`.
-Use `seed4j skill install --global` only when you explicitly want the user-level destination
-`<user-home>/.agents/skills/seed4j-cli`.
+The default destination is `<current-working-directory>/.agents/skills/seed4j-cli`. For Claude Code, run
+`seed4j skill install --claude` to install only into `<current-working-directory>/.claude/skills/seed4j-cli`.
+Use `seed4j skill install --global` for the standard directory in your home, or `seed4j skill install --claude --global`
+for `<user-home>/.claude/skills/seed4j-cli`.
 
-The CLI owns the complete `seed4j-cli` destination. Updating replaces manual changes and stale files inside it while
-preserving sibling skills. Success exits `0`, invalid usage exits `2`, and an unexpected resource or filesystem failure
-exits `1` without a success line. The installation is offline: the skill bundled in CLI version X is the skill installed
-for version X.
+A first installation prints `Installed Seed4J CLI skill at <absolute-path>.` A replacement prints
+`Updated Seed4J CLI skill at <absolute-path>.` Run the same command to refresh each installation independently.
+Updating replaces manual changes and stale files in the selected `seed4j-cli` entry and preserves sibling skills.
+Success exits `0`, invalid usage exits `2`, and an unexpected resource or filesystem failure exits `1` without a success
+line. Installation works offline with the skill bundled in the running CLI, including on systems without Claude Code.
 
 An agent-oriented start looks like this:
 

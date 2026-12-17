@@ -1,10 +1,13 @@
 package com.seed4j.cli.command.infrastructure.secondary;
 
+import static com.seed4j.cli.command.domain.AgentSkillDiscoveryConvention.STANDARD;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.seed4j.cli.UnitTest;
 import com.seed4j.cli.bootstrap.domain.Seed4JCliHome;
 import com.seed4j.cli.bootstrap.infrastructure.primary.JavaSeed4JCliHomeReader;
+import com.seed4j.cli.command.domain.AgentSkillDiscoveryConvention;
+import com.seed4j.cli.command.domain.AgentSkillInstallationRequest;
 import com.seed4j.cli.command.domain.AgentSkillInstallationResult;
 import com.seed4j.cli.command.domain.AgentSkillInstallationScope;
 import com.seed4j.cli.command.domain.AgentSkillInstallationStatus;
@@ -16,6 +19,8 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @UnitTest
 class AgentSkillContentAndScopeTest {
@@ -35,7 +40,9 @@ class AgentSkillContentAndScopeTest {
       workingDirectory.resolve(".agents/skills")
     );
 
-    AgentSkillInstallationResult result = installation.installer().install(AgentSkillInstallationScope.LOCAL);
+    AgentSkillInstallationResult result = installation
+      .installer()
+      .install(new AgentSkillInstallationRequest(AgentSkillInstallationScope.LOCAL, STANDARD));
 
     assertThat(result.status()).isEqualTo(AgentSkillInstallationStatus.INSTALLED);
     assertThat(result.path().path()).isEqualTo(installation.fixture().destination().toAbsolutePath().normalize());
@@ -75,16 +82,23 @@ class AgentSkillContentAndScopeTest {
       .contains("another project generator");
   }
 
-  @Test
-  void shouldInstallGloballyUnderTheConfiguredCliHomeWithoutTouchingTheWorkingDirectory(@TempDir Path temporaryDirectory) throws Exception {
+  @ParameterizedTest
+  @CsvSource({ ".agents/skills, STANDARD", ".claude/skills, CLAUDE_CODE" })
+  void shouldInstallGloballyUnderTheConfiguredCliHomeWithoutTouchingTheWorkingDirectory(
+    String skillsDirectory,
+    AgentSkillDiscoveryConvention convention,
+    @TempDir Path temporaryDirectory
+  ) throws Exception {
     Path userHome = temporaryDirectory.resolve("home");
-    ScopedInstallation installation = scopedInstallation(temporaryDirectory.resolve("work"), userHome, userHome.resolve(".agents/skills"));
+    ScopedInstallation installation = scopedInstallation(temporaryDirectory.resolve("work"), userHome, userHome.resolve(skillsDirectory));
 
-    AgentSkillInstallationResult result = installation.installer().install(AgentSkillInstallationScope.GLOBAL);
+    AgentSkillInstallationResult result = installation
+      .installer()
+      .install(new AgentSkillInstallationRequest(AgentSkillInstallationScope.GLOBAL, convention));
 
     assertThat(result.status()).isEqualTo(AgentSkillInstallationStatus.INSTALLED);
     assertThat(result.path().path()).isEqualTo(installation.fixture().destination().toAbsolutePath().normalize());
-    assertThat(Files.isDirectory(installation.fixture().destination())).isTrue();
+    assertThat(installation.fixture().destinationFileSnapshot()).isEqualTo(installation.fixture().bundledFileSnapshot());
     try (Stream<Path> workingDirectoryEntries = Files.list(installation.workingDirectory())) {
       assertThat(workingDirectoryEntries).isEmpty();
     }

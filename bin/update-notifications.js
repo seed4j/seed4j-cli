@@ -224,6 +224,8 @@ function skillNotices(cacheFile, home) {
   for (const [destination, action] of [
     [resolve(process.cwd(), '.agents/skills/seed4j-cli'), 'seed4j skill install'],
     [resolve(home, '.agents/skills/seed4j-cli'), 'seed4j skill install --global'],
+    [resolve(process.cwd(), '.claude/skills/seed4j-cli'), 'seed4j skill install --claude'],
+    [resolve(home, '.claude/skills/seed4j-cli'), 'seed4j skill install --claude --global'],
   ]) {
     try {
       if (!existsSync(destination) && !lstatAvailable(destination)) continue;

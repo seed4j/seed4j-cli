@@ -1,5 +1,5 @@
 package com.seed4j.cli.command.domain;
 
 public interface AgentSkillInstaller {
-  AgentSkillInstallationResult install(AgentSkillInstallationScope scope);
+  AgentSkillInstallationResult install(AgentSkillInstallationRequest request);
 }

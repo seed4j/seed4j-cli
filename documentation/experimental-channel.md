@@ -40,11 +40,20 @@ active.
 
 After a successful experimental npm invocation, the launcher may print an informational `stderr` notice when a newer
 experimental version is available. It identifies the installed and available versions and suggests
-`npm install -g seed4j-cli@experimental` for a later, opt-in update. It may also report that a local or user-level
-installed agent skill differs from the skill bundled with the active CLI, suggesting `seed4j skill install` or
-`seed4j skill install --global` for the affected destination. Neither notice changes the current command or updates
-anything automatically. Notices are suppressed during completion generation, skill installation, and unsuccessful
-commands; direct JAR invocations and the stable npm channel do not perform these checks.
+`npm install -g seed4j-cli@experimental` for an optional update after the current work. A skill notice identifies
+an installed tree that differs from the bundled skill and gives the refresh command for that exact path.
+
+| Installed skill path                                    | Suggested refresh command                |
+| ------------------------------------------------------- | ---------------------------------------- |
+| `<current-working-directory>/.agents/skills/seed4j-cli` | `seed4j skill install`                   |
+| `<user-home>/.agents/skills/seed4j-cli`                 | `seed4j skill install --global`          |
+| `<current-working-directory>/.claude/skills/seed4j-cli` | `seed4j skill install --claude`          |
+| `<user-home>/.claude/skills/seed4j-cli`                 | `seed4j skill install --claude --global` |
+
+The launcher checks each path independently and reports each difference at most once per rolling 24 hours. Notices are
+advisory. Running the suggested command replaces manual edits and stale files only in its selected entry. The launcher
+suppresses notices during completion generation, skill installation, and unsuccessful commands. Direct JAR invocations
+and the stable npm channel do not perform these checks.
 
 The launcher starts a detached Node worker to check the registry while Java runs. It gives the request and response body
 five seconds, with a ten-second worker safety limit. The command does not wait for the worker: a result saved after the
