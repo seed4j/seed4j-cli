@@ -1,11 +1,13 @@
 package com.seed4j.cli.command.infrastructure.secondary;
 
+import static com.seed4j.cli.command.domain.AgentSkillDiscoveryConvention.STANDARD;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.seed4j.cli.UnitTest;
 import com.seed4j.cli.command.domain.AgentSkillInstallationException;
+import com.seed4j.cli.command.domain.AgentSkillInstallationRequest;
 import com.seed4j.cli.command.domain.AgentSkillInstallationScope;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,7 +24,7 @@ class AgentSkillPublicationFailureRecoveryTest {
     fixture.writeSiblingSkill();
     FileSystemAgentSkillInstaller installer = fixture.installer(AgentSkillInstallationFailures.firstInstallationPublication());
 
-    assertThatThrownBy(() -> installer.install(AgentSkillInstallationScope.LOCAL))
+    assertThatThrownBy(() -> installer.install(new AgentSkillInstallationRequest(AgentSkillInstallationScope.LOCAL, STANDARD)))
       .isExactlyInstanceOf(AgentSkillInstallationException.class)
       .hasMessage("Could not install Seed4J CLI skill at %s.".formatted(fixture.destination().toAbsolutePath().normalize()))
       .hasCauseInstanceOf(IOException.class);
@@ -38,7 +40,7 @@ class AgentSkillPublicationFailureRecoveryTest {
     fixture.writeSiblingSkill();
     FileSystemAgentSkillInstaller installer = fixture.installer(AgentSkillInstallationFailures.previousInstallationBackup());
 
-    assertThatThrownBy(() -> installer.install(AgentSkillInstallationScope.LOCAL))
+    assertThatThrownBy(() -> installer.install(new AgentSkillInstallationRequest(AgentSkillInstallationScope.LOCAL, STANDARD)))
       .isExactlyInstanceOf(AgentSkillInstallationException.class)
       .hasMessage("Could not install Seed4J CLI skill at %s.".formatted(fixture.destination().toAbsolutePath().normalize()))
       .hasCauseInstanceOf(IOException.class);
@@ -55,7 +57,9 @@ class AgentSkillPublicationFailureRecoveryTest {
       AgentSkillInstallationFailures.stagingDisappearsDuringFirstInstallationPublication()
     );
 
-    Throwable failure = catchThrowable(() -> installer.install(AgentSkillInstallationScope.LOCAL));
+    Throwable failure = catchThrowable(() ->
+      installer.install(new AgentSkillInstallationRequest(AgentSkillInstallationScope.LOCAL, STANDARD))
+    );
 
     assertGenericPublicationFailureWithoutRecoveryDiagnostic(failure, fixture);
     assertThat(fixture.destination()).doesNotExist();
@@ -80,7 +84,9 @@ class AgentSkillPublicationFailureRecoveryTest {
       AgentSkillInstallationFailures.backupDisappearsDuringUpdatePublication(fixture.destination())
     );
 
-    Throwable failure = catchThrowable(() -> installer.install(AgentSkillInstallationScope.LOCAL));
+    Throwable failure = catchThrowable(() ->
+      installer.install(new AgentSkillInstallationRequest(AgentSkillInstallationScope.LOCAL, STANDARD))
+    );
 
     assertGenericPublicationFailureWithoutRecoveryDiagnostic(failure, fixture);
     assertThat(fixture.destination()).doesNotExist();

@@ -62,15 +62,19 @@ install the bundled skill from the project directory so discovery stays local to
 seed4j skill install
 ```
 
-The default destination is `<current-working-directory>/.agents/skills/seed4j-cli`. A first installation prints
-`Installed Seed4J CLI skill at <absolute-path>.`; a replacement prints `Updated Seed4J CLI skill at <absolute-path>.`.
-Use `seed4j skill install --global` only when you explicitly want the user-level destination
-`<user-home>/.agents/skills/seed4j-cli`.
+The default destination is `<current-working-directory>/.agents/skills/seed4j-cli`. For Claude Code, run
+`seed4j skill install --claude` to install only into `<current-working-directory>/.claude/skills/seed4j-cli`.
+Use `seed4j skill install --global` for `<user-home>/.agents/skills/seed4j-cli`, or `seed4j skill install --claude --global`
+for `<user-home>/.claude/skills/seed4j-cli`.
 
-The CLI owns the complete `seed4j-cli` destination. Updating replaces manual changes and stale files inside it while
-preserving sibling skills. Success exits `0`, invalid usage exits `2`, and an unexpected resource or filesystem failure
-exits `1` without a success line. The installation is offline: the skill bundled in CLI version X is the skill installed
-for version X.
+A first installation prints `Installed Seed4J CLI skill at <absolute-path>.` A replacement prints
+`Updated Seed4J CLI skill at <absolute-path>.` Run the same command to refresh installations in distinct physical
+directories independently. If `.agents/skills` and `.claude/skills` share a physical directory through symbolic links,
+refreshing either path updates the shared skill visible through both.
+Updating replaces manual changes and stale files in the selected `seed4j-cli` entry and preserves sibling skills.
+A symbolic link at that entry is replaced without following its target.
+Success exits `0`, invalid usage exits `2`, and an unexpected resource or filesystem failure exits `1` without a success
+line. Installation works offline with the skill bundled in the running CLI, including on systems without Claude Code.
 
 An agent-oriented start looks like this:
 

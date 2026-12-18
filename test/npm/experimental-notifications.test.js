@@ -532,6 +532,123 @@ test('local and user-level skill differences have separate notices and refresh a
   assert.equal(readFileSync(join(global, 'SKILL.md'), 'utf8'), 'Modified skill\n');
 });
 
+test('both global skill notices identify the Java home instead of the Node home', t => {
+  const fixture = createFixture(t);
+  fixture.cache({ registry: { version: '1.2.0-experimental.3', checkedAt: Date.now() } });
+  fixture.bundledSkill('Bundled skill\n');
+  const javaHome = join(fixture.root, 'java home = override');
+  const paths = ['.agents/skills/seed4j-cli', '.claude/skills/seed4j-cli'];
+  for (const path of paths) {
+    for (const [base, content] of [
+      [javaHome, 'Modified Java home skill\n'],
+      [fixture.home, 'Different Node home skill\n'],
+    ]) {
+      const destination = join(base, path);
+      mkdirSync(destination, { recursive: true });
+      writeFileSync(join(destination, 'SKILL.md'), content);
+    }
+  }
+
+  const result = fixture.run(['--version'], { FAKE_JAVA_HOME: javaHome });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'Java result\n');
+  assert.equal(
+    result.stderr,
+    `Seed4J CLI skill at ${join(javaHome, paths[0])} differs from the bundled skill. After this work, run seed4j skill install --global to refresh it.\n`
+      + `Seed4J CLI skill at ${join(javaHome, paths[1])} differs from the bundled skill. After this work, run seed4j skill install --claude --global to refresh it.\n`,
+  );
+  for (const path of paths) {
+    assert.equal(readFileSync(join(javaHome, path, 'SKILL.md'), 'utf8'), 'Modified Java home skill\n');
+    assert.equal(readFileSync(join(fixture.home, path, 'SKILL.md'), 'utf8'), 'Different Node home skill\n');
+  }
+});
+
+for (const javaHome of ['', 'relative-home']) {
+  test(`an ${javaHome ? 'unusable' : 'absent'} Java home leaves project and npm release notices available`, t => {
+    const fixture = createFixture(t);
+    fixture.cache({ registry: { version: '1.2.0-experimental.12', checkedAt: Date.now() } });
+    fixture.bundledSkill('Bundled skill\n');
+    const projectSkill = join(fixture.project, '.claude/skills/seed4j-cli');
+    const nodeSkill = join(fixture.home, '.agents/skills/seed4j-cli');
+    for (const destination of [projectSkill, nodeSkill, join(fixture.project, 'relative-home/.agents/skills/seed4j-cli')]) {
+      mkdirSync(destination, { recursive: true });
+      writeFileSync(join(destination, 'SKILL.md'), 'Modified skill\n');
+    }
+
+    const result = fixture.run(['--version'], { FAKE_JAVA_HOME: javaHome });
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, 'Java result\n');
+    assert.equal(
+      result.stderr,
+      'Seed4J CLI 1.2.0-experimental.3: experimental version 1.2.0-experimental.12 is available after this work. Run npm install -g seed4j-cli@experimental to update later.\n'
+        + `Seed4J CLI skill at ${projectSkill} differs from the bundled skill. After this work, run seed4j skill install --claude to refresh it.\n`,
+    );
+  });
+}
+
+for (const [scope, changed, current, action] of [
+  ['project', '.agents/skills/seed4j-cli', '.claude/skills/seed4j-cli', 'seed4j skill install'],
+  ['project', '.claude/skills/seed4j-cli', '.agents/skills/seed4j-cli', 'seed4j skill install --claude'],
+  ['home', '.agents/skills/seed4j-cli', '.claude/skills/seed4j-cli', 'seed4j skill install --global'],
+  ['home', '.claude/skills/seed4j-cli', '.agents/skills/seed4j-cli', 'seed4j skill install --claude --global'],
+]) {
+  test(`a changed ${scope} ${changed} skill reports its exact refresh command`, t => {
+    const fixture = createFixture(t);
+    fixture.registry({ experimental: '1.2.0-experimental.3' });
+    fixture.bundledSkill('Bundled skill\n');
+    const changedDestination = join(fixture[scope], changed);
+    const currentDestination = join(fixture[scope], current);
+    mkdirSync(changedDestination, { recursive: true });
+    mkdirSync(currentDestination, { recursive: true });
+    writeFileSync(join(changedDestination, 'SKILL.md'), 'Modified skill\n');
+    writeFileSync(join(currentDestination, 'SKILL.md'), 'Bundled skill\n');
+
+    const result = fixture.run(['--version']);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, 'Java result\n');
+    assert.equal(
+      result.stderr,
+      `Seed4J CLI skill at ${changedDestination} differs from the bundled skill. After this work, run ${action} to refresh it.\n`,
+    );
+    assert.equal(readFileSync(join(changedDestination, 'SKILL.md'), 'utf8'), 'Modified skill\n');
+    assert.equal(readFileSync(join(currentDestination, 'SKILL.md'), 'utf8'), 'Bundled skill\n');
+  });
+}
+
+test('two changed project skills are both reported at most once per rolling day', t => {
+  const fixture = createFixture(t);
+  const firstCheck = 1_000_000_000;
+  const day = 24 * 60 * 60 * 1000;
+  fixture.cache({ registry: { version: '1.2.0-experimental.3', checkedAt: firstCheck } });
+  fixture.registry({ experimental: '1.2.0-experimental.3' });
+  fixture.bundledSkill('Bundled skill\n');
+  const standard = join(fixture.project, '.agents/skills/seed4j-cli');
+  const claude = join(fixture.project, '.claude/skills/seed4j-cli');
+  for (const destination of [standard, claude]) {
+    mkdirSync(destination, { recursive: true });
+    writeFileSync(join(destination, 'SKILL.md'), 'Modified skill\n');
+  }
+  const expected =
+    `Seed4J CLI skill at ${standard} differs from the bundled skill. After this work, run seed4j skill install to refresh it.\n`
+    + `Seed4J CLI skill at ${claude} differs from the bundled skill. After this work, run seed4j skill install --claude to refresh it.\n`;
+
+  const first = fixture.run(['--version'], { TEST_NOW: String(firstCheck) });
+  const suppressed = fixture.run(['--version'], { TEST_NOW: String(firstCheck + day - 1) });
+  const eligible = fixture.run(['--version'], { TEST_NOW: String(firstCheck + day) });
+
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(first.stderr, expected);
+  assert.equal(suppressed.status, 0, suppressed.stderr);
+  assert.equal(suppressed.stderr, '');
+  assert.equal(eligible.status, 0, eligible.stderr);
+  assert.equal(eligible.stderr, expected);
+  assert.equal(readFileSync(join(standard, 'SKILL.md'), 'utf8'), 'Modified skill\n');
+  assert.equal(readFileSync(join(claude, 'SKILL.md'), 'utf8'), 'Modified skill\n');
+});
+
 test('missing and extra skill files are detected while an absent skill is ignored', t => {
   const fixture = createFixture(t);
   fixture.registry({ experimental: '1.2.0-experimental.3' });
@@ -874,7 +991,26 @@ function createFixture(t) {
   const java = join(commands, 'java');
   writeFileSync(
     java,
-    `#!${process.execPath}\nif (process.argv[2] === '--version') { console.log('openjdk 25.0.2'); } else { if (process.env.FAKE_JAVA_ARGS_LOG) require('node:fs').writeFileSync(process.env.FAKE_JAVA_ARGS_LOG, JSON.stringify(process.argv.slice(2))); setTimeout(() => { if (process.env.FAKE_JAVA_SIGNAL) process.kill(process.pid, process.env.FAKE_JAVA_SIGNAL); else { console.log('Java result'); process.exit(Number(process.env.FAKE_JAVA_EXIT_CODE || 0)); } }, Number(process.env.FAKE_JAVA_DELAY_MS || 100)); }\n`,
+    `#!${process.execPath}
+const args = process.argv.slice(2);
+if (args[0] === '-XshowSettings:properties' && args[1] === '--version') {
+  const home = process.env.FAKE_JAVA_HOME ?? process.env.HOME;
+  console.error('Property settings:\\n    java.vendor = Test JVM');
+  if (home) console.error('    user.home = ' + home);
+  console.log('openjdk 25.0.2');
+} else if (args[0] === '--version') {
+  console.log('openjdk 25.0.2');
+} else {
+  if (process.env.FAKE_JAVA_ARGS_LOG) require('node:fs').writeFileSync(process.env.FAKE_JAVA_ARGS_LOG, JSON.stringify(args));
+  setTimeout(() => {
+    if (process.env.FAKE_JAVA_SIGNAL) process.kill(process.pid, process.env.FAKE_JAVA_SIGNAL);
+    else {
+      console.log('Java result');
+      process.exit(Number(process.env.FAKE_JAVA_EXIT_CODE || 0));
+    }
+  }, Number(process.env.FAKE_JAVA_DELAY_MS || 100));
+}
+`,
   );
   chmodSync(java, 0o755);
   const registryFile = join(root, 'registry.json');

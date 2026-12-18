@@ -1,10 +1,17 @@
 package com.seed4j.cli.command.infrastructure.secondary;
 
+import com.seed4j.cli.Seed4JCliApp;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Set;
+import org.springframework.boot.Banner.Mode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.support.GenericApplicationContext;
 
-final class AgentSkillInstallationFailures {
+public final class AgentSkillInstallationFailures {
 
   private AgentSkillInstallationFailures() {}
 
@@ -50,6 +57,28 @@ final class AgentSkillInstallationFailures {
 
   static AgentSkillFileOperations removedBackupCleanup() {
     return new DeleteThenFailingFileOperations();
+  }
+
+  public static final class FailPublication {
+
+    public static void main(String[] arguments) {
+      ConfigurableApplicationContext context = new SpringApplicationBuilder(Seed4JCliApp.class)
+        .bannerMode(Mode.OFF)
+        .web(WebApplicationType.NONE)
+        .properties("spring.config.location=classpath:/config/")
+        .lazyInitialization(true)
+        .initializers(application -> {
+          GenericApplicationContext beans = (GenericApplicationContext) application;
+          beans.registerBean(
+            "failingPublication",
+            AgentSkillFileOperations.class,
+            AgentSkillInstallationFailures::publication,
+            definition -> definition.setPrimary(true)
+          );
+        })
+        .run(arguments);
+      System.exit(SpringApplication.exit(context));
+    }
   }
 
   private static final class WriteFailingFileOperations extends NioAgentSkillFileOperations {

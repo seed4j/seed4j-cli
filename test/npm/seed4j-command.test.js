@@ -182,7 +182,7 @@ const { readFileSync, writeFileSync, writeSync } = require("node:fs");
 const options = ${JSON.stringify(options)};
 const arguments = process.argv.slice(2);
 
-if (arguments[0] === "--version") {
+if (arguments[0] === "-XshowSettings:properties" && arguments[1] === "--version") {
   const versionStream = options.versionStream === "stderr" ? process.stderr : process.stdout;
   writeSync(versionStream.fd, options.versionOutput ?? "openjdk 25.0.2 2026-01-20 LTS\\n");
   process.exit(options.versionExitCode ?? 0);
