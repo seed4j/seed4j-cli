@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.seed4j.cli.UnitTest;
 import com.seed4j.cli.command.application.AgentSkillInstallApplicationService;
+import com.seed4j.cli.command.domain.AgentSkillDiscoveryConvention;
 import com.seed4j.cli.command.domain.AgentSkillInstallationException;
 import com.seed4j.cli.command.domain.AgentSkillInstallationPath;
+import com.seed4j.cli.command.domain.AgentSkillInstallationRequest;
 import com.seed4j.cli.command.domain.AgentSkillInstallationResult;
 import com.seed4j.cli.command.domain.AgentSkillInstallationScope;
 import com.seed4j.cli.command.domain.AgentSkillInstallationStatus;
@@ -32,7 +34,9 @@ class AgentSkillInstallationCommandsTest {
     int exitCode = scenario.commandLine().execute("skill", "install");
 
     assertThat(exitCode).isZero();
-    assertThat(scenario.installer().requestedScope()).isEqualTo(AgentSkillInstallationScope.LOCAL);
+    assertThat(scenario.installer().request()).isEqualTo(
+      new AgentSkillInstallationRequest(AgentSkillInstallationScope.LOCAL, AgentSkillDiscoveryConvention.STANDARD)
+    );
     assertThat(output.getOut()).isEqualTo("Installed Seed4J CLI skill at %s.%n".formatted(installationPath));
     assertThat(output.getErr()).isEmpty();
   }
@@ -64,14 +68,31 @@ class AgentSkillInstallationCommandsTest {
     int exitCode = scenario.commandLine().execute("skill", "install", "--global");
 
     assertThat(exitCode).isZero();
-    assertThat(scenario.installer().requestedScope()).isEqualTo(AgentSkillInstallationScope.GLOBAL);
+    assertThat(scenario.installer().request()).isEqualTo(
+      new AgentSkillInstallationRequest(AgentSkillInstallationScope.GLOBAL, AgentSkillDiscoveryConvention.STANDARD)
+    );
+    assertThat(output.getOut()).isEqualTo("Installed Seed4J CLI skill at %s.%n".formatted(installationPath));
+    assertThat(output.getErr()).isEmpty();
+  }
+
+  @Test
+  void shouldSelectClaudeCodeAtUserScopeWhenBothOptionsAreGiven(@TempDir Path userHome, CapturedOutput output) {
+    Path installationPath = userHome.resolve(".claude/skills/seed4j-cli").toAbsolutePath().normalize();
+    CommandScenario scenario = commandScenario(installationPath, AgentSkillInstallationStatus.INSTALLED);
+
+    int exitCode = scenario.commandLine().execute("skill", "install", "--claude", "--global");
+
+    assertThat(exitCode).isZero();
+    assertThat(scenario.installer().request()).isEqualTo(
+      new AgentSkillInstallationRequest(AgentSkillInstallationScope.GLOBAL, AgentSkillDiscoveryConvention.CLAUDE_CODE)
+    );
     assertThat(output.getOut()).isEqualTo("Installed Seed4J CLI skill at %s.%n".formatted(installationPath));
     assertThat(output.getErr()).isEmpty();
   }
 
   @Test
   void shouldReportInstallationFailureWithoutPrintingSuccess(CapturedOutput output) {
-    AgentSkillInstallApplicationService applicationService = new AgentSkillInstallApplicationService(scope -> {
+    AgentSkillInstallApplicationService applicationService = new AgentSkillInstallApplicationService(request -> {
       throw new AgentSkillInstallationException("Could not stage the bundled Seed4J CLI skill.", new java.io.IOException());
     });
     CommandLine commandLine = commandLine(applicationService);
@@ -84,8 +105,8 @@ class AgentSkillInstallationCommandsTest {
   }
 
   @Test
-  void shouldDescribeLocalDefaultAndExplicitGlobalAlternativeInHelp(CapturedOutput output) {
-    AgentSkillInstallApplicationService applicationService = new AgentSkillInstallApplicationService(scope -> {
+  void shouldDescribeTheDefaultAndHowToSelectClaudeCodeAtEitherScopeInHelp(CapturedOutput output) {
+    AgentSkillInstallApplicationService applicationService = new AgentSkillInstallApplicationService(request -> {
       throw new AssertionError("Help must not attempt installation");
     });
     CommandLine commandLine = commandLine(applicationService);
@@ -93,11 +114,11 @@ class AgentSkillInstallationCommandsTest {
     int exitCode = commandLine.execute("skill", "install", "--help");
 
     assertThat(exitCode).isZero();
-    assertThat(output.getOut())
-      .contains("Install the bundled Seed4J CLI agent skill locally by default")
-      .contains("--global")
-      .contains("Install for the current user instead of the local working")
-      .contains("directory");
+    assertThat(output.getOut().replaceAll("\\s+", " "))
+      .contains("Install the bundled Seed4J CLI agent skill locally by default in .agents/skills")
+      .contains("--claude")
+      .contains("Install in .claude/skills for Claude Code. Combine with --global")
+      .contains("Install for the current user instead of the local working directory");
     assertThat(output.getErr()).isEmpty();
   }
 
@@ -126,7 +147,7 @@ class AgentSkillInstallationCommandsTest {
 
     private final Path installationPath;
     private final AgentSkillInstallationStatus status;
-    private Optional<AgentSkillInstallationScope> requestedScope = Optional.empty();
+    private Optional<AgentSkillInstallationRequest> requestedInstallation = Optional.empty();
 
     private RecordingAgentSkillInstaller(Path installationPath, AgentSkillInstallationStatus status) {
       this.installationPath = installationPath;
@@ -134,13 +155,13 @@ class AgentSkillInstallationCommandsTest {
     }
 
     @Override
-    public AgentSkillInstallationResult install(AgentSkillInstallationScope scope) {
-      requestedScope = Optional.of(scope);
+    public AgentSkillInstallationResult install(AgentSkillInstallationRequest request) {
+      requestedInstallation = Optional.of(request);
       return new AgentSkillInstallationResult(status, new AgentSkillInstallationPath(installationPath));
     }
 
-    private AgentSkillInstallationScope requestedScope() {
-      return requestedScope.orElseThrow();
+    private AgentSkillInstallationRequest request() {
+      return requestedInstallation.orElseThrow();
     }
   }
 }

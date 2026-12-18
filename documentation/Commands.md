@@ -536,27 +536,19 @@ The generated script is static. Regenerate it after changing hidden-resource con
 
 ### Install the Agent Skill
 
-The official Seed4J CLI agent skill is optional. Install it locally from the project directory by default:
+The official Seed4J CLI agent skill is optional. Each invocation installs or refreshes one entry.
 
-```bash
-seed4j skill install
-```
+| Install or refresh command               | Selected destination                                    |
+| ---------------------------------------- | ------------------------------------------------------- |
+| `seed4j skill install`                   | `<current-working-directory>/.agents/skills/seed4j-cli` |
+| `seed4j skill install --global`          | `<user-home>/.agents/skills/seed4j-cli`                 |
+| `seed4j skill install --claude`          | `<current-working-directory>/.claude/skills/seed4j-cli` |
+| `seed4j skill install --claude --global` | `<user-home>/.claude/skills/seed4j-cli`                 |
 
-This uses the process working directory exactly; it does not search for Git or Seed4J roots and does not accept
-`--project-path`. The destination is:
-
-```text
-<current-working-directory>/.agents/skills/seed4j-cli
-```
-
-Choose user-level discovery explicitly with:
-
-```bash
-seed4j skill install --global
-```
-
-The global destination is `<user-home>/.agents/skills/seed4j-cli`, using the CLI's configured home derived from
-`user.home`. Both result paths are absolute and lexically normalized.
+The default uses the process working directory exactly. `--global` uses the CLI home derived from `user.home`.
+`--claude` selects only the standard Claude Code skills directory at the chosen scope, and works whether or not Claude
+Code is installed. Project scope does not search for Git or Seed4J roots and does not accept `--project-path`.
+All result paths are absolute and lexically normalized.
 
 The first successful installation prints exactly:
 
@@ -570,15 +562,19 @@ When any filesystem entry already occupied the destination, a successful replace
 Updated Seed4J CLI skill at <absolute-normalized-path>.
 ```
 
-An identical reinstall is still `Updated`. The CLI owns and replaces the complete `seed4j-cli` entry, including manual
-changes and stale files, while preserving sibling skills. A destination symbolic link is replaced without following it.
-The bundled files come from the same CLI JAR and require no download.
+An identical reinstall is still `Updated`. Installations in distinct physical directories are refreshed independently.
+The CLI replaces the complete selected `seed4j-cli` entry, including manual changes and stale files, and preserves
+sibling skills, separate installations, and agent configuration. A symbolic link at the selected `seed4j-cli` entry is
+replaced without following it. The bundled
+files come from the same CLI JAR and require no download.
 
-The experimental npm launcher checks existing local and user-level skill destinations against the complete skill bundled
-with the active CLI. After a successful command, it may report that one differs and suggest `seed4j skill install` for
-the local destination or `seed4j skill install --global` for the user-level destination. A difference can mean an older
-installation or a manual edit. The launcher never replaces the skill automatically; choose whether to refresh it after
-the current work. It does not report a missing skill.
+Symbolic links in either parent path are supported. If `.agents/skills` and `.claude/skills` lead to the same physical
+directory, installing or refreshing through either path publishes the shared skill visible through both paths.
+
+The experimental npm launcher checks the four installed trees independently against the complete skill bundled with
+the active CLI. After a successful command, a notice identifies the differing path and suggests its refresh command
+from the table. A difference can mean an older installation or a manual edit. Missing entries produce no notice, and
+the launcher leaves all installed files untouched. Choose whether to refresh the reported entry after the current work.
 
 | Exit code | Meaning                                                                                                       |
 | --------- | ------------------------------------------------------------------------------------------------------------- |

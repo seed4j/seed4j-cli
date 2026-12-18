@@ -233,9 +233,11 @@ Interface-specific warning text, npm recovery commands, and Picocli presentation
 
 ### Agent-skill installation flow
 
-Agent-skill installation follows the primary → application → domain port → secondary dependency flow. The primary adapter
-maps CLI input to domain types and renders the result; the application service invokes the domain capability; the secondary
-adapter owns working-directory and CLI-home resolution, bundled-resource access, and filesystem operations.
+Agent-skill installation follows the primary → application → domain port → secondary dependency flow. `SkillInstallCommand`
+maps `--global` and `--claude` to an `AgentSkillInstallationRequest` with typed scope and discovery convention. It renders
+the result from the existing installation capability. The application service passes the request through the domain port.
+The secondary adapter resolves one destination from the working directory or CLI home and the selected convention, then
+publishes the bundled resource tree through the shared filesystem publication flow.
 
 ```text
 SkillInstallCommand (primary)
@@ -246,3 +248,5 @@ SkillInstallCommand (primary)
 
 The canonical transactional publication, recovery, cleanup, and symlink guarantees are defined in the
 [installable agent skill specification](../.agent/specifications/installable-agent-skill.md).
+The [Claude Code installation specification](../.agent/specifications/claude-code-skill-installation.md) defines the
+additional destination convention and the experimental npm launcher's path-based advisory checks.

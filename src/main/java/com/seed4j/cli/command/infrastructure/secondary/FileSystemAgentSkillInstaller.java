@@ -1,8 +1,8 @@
 package com.seed4j.cli.command.infrastructure.secondary;
 
 import com.seed4j.cli.command.domain.AgentSkillInstallationPath;
+import com.seed4j.cli.command.domain.AgentSkillInstallationRequest;
 import com.seed4j.cli.command.domain.AgentSkillInstallationResult;
-import com.seed4j.cli.command.domain.AgentSkillInstallationScope;
 import com.seed4j.cli.command.domain.AgentSkillInstallationStatus;
 import com.seed4j.cli.command.domain.AgentSkillInstaller;
 import com.seed4j.cli.shared.error.domain.Assert;
@@ -30,9 +30,9 @@ class FileSystemAgentSkillInstaller implements AgentSkillInstaller {
   }
 
   @Override
-  public AgentSkillInstallationResult install(AgentSkillInstallationScope scope) {
-    Assert.notNull("scope", scope);
-    Path destination = installationPathResolver.resolve(scope).toAbsolutePath().normalize();
+  public AgentSkillInstallationResult install(AgentSkillInstallationRequest request) {
+    Assert.notNull("request", request);
+    Path destination = installationPathResolver.resolve(request).toAbsolutePath().normalize();
     AgentSkillInstallationStatus status = new AgentSkillPublication(destination, bundledResources, fileOperations).publish();
     return new AgentSkillInstallationResult(status, new AgentSkillInstallationPath(destination));
   }
