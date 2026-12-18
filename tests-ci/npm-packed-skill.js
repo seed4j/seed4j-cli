@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
-const { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } = require('node:fs');
+const { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } = require('node:fs');
 const { EOL, tmpdir } = require('node:os');
 const { join, relative, resolve, sep } = require('node:path');
 
@@ -112,6 +112,15 @@ try {
   changeSkill(claudeProject.destination);
   verifyRefresh(fixture, claudeProject, [standardProject, claudeProject]);
   verifyRefresh(fixture, standardProject, [standardProject]);
+
+  if (process.platform === 'linux' || process.platform === 'darwin') {
+    const claudeSkills = join(localProject, '.claude/skills');
+    rmSync(claudeSkills, { recursive: true });
+    symlinkSync(join(localProject, '.agents/skills'), claudeSkills, 'dir');
+    changeSkill(standardProject.destination);
+    verifyRefresh(fixture, claudeProject, [standardProject, claudeProject], [standardProject, claudeProject]);
+    assert.ok(lstatSync(claudeSkills).isSymbolicLink());
+  }
 } finally {
   if (tarballPath) {
     rmSync(tarballPath, { force: true });
@@ -119,7 +128,7 @@ try {
   rmSync(temporaryRoot, { force: true, recursive: true });
 }
 
-function verifyRefresh(fixture, selected, differences) {
+function verifyRefresh(fixture, selected, differences, refreshedTargets = [selected]) {
   const observed = [...fixture.targets.map(target => target.destination), ...fixture.nodeDestinations];
   const before = observed.map(skillTree);
 
@@ -133,12 +142,14 @@ function verifyRefresh(fixture, selected, differences) {
 
   assert.equal(refreshed.stdout, `Updated Seed4J CLI skill at ${selected.destination}.${EOL}`);
   assert.equal(noticeOutput(refreshed, fixture.javaDiagnostic), '');
-  const expected = observed.map((destination, index) => (destination === selected.destination ? fixture.skillManifest : before[index]));
+  const expected = observed.map((destination, index) =>
+    refreshedTargets.some(target => target.destination === destination) ? fixture.skillManifest : before[index],
+  );
   assert.deepEqual(observed.map(skillTree), expected);
   assert.equal(
     checkNotices(fixture),
     differences
-      .filter(target => target !== selected)
+      .filter(target => !refreshedTargets.includes(target))
       .map(refreshNotice)
       .join(''),
   );

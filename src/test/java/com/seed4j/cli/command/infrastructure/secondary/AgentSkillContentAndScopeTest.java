@@ -2,13 +2,11 @@ package com.seed4j.cli.command.infrastructure.secondary;
 
 import static com.seed4j.cli.command.domain.AgentSkillDiscoveryConvention.STANDARD;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.seed4j.cli.UnitTest;
 import com.seed4j.cli.bootstrap.domain.Seed4JCliHome;
 import com.seed4j.cli.bootstrap.infrastructure.primary.JavaSeed4JCliHomeReader;
 import com.seed4j.cli.command.domain.AgentSkillDiscoveryConvention;
-import com.seed4j.cli.command.domain.AgentSkillInstallationException;
 import com.seed4j.cli.command.domain.AgentSkillInstallationRequest;
 import com.seed4j.cli.command.domain.AgentSkillInstallationResult;
 import com.seed4j.cli.command.domain.AgentSkillInstallationScope;
@@ -109,7 +107,7 @@ class AgentSkillContentAndScopeTest {
   }
 
   @Test
-  void shouldLeaveTheSelectedDestinationUntouchedWhenTheOtherSkillsPathIsAFile(@TempDir Path temporaryDirectory) throws IOException {
+  void shouldInstallWhenTheOtherSkillsPathIsAFile(@TempDir Path temporaryDirectory) throws IOException {
     Path project = temporaryDirectory.resolve("project");
     Path standardSkills = project.resolve(".agents/skills");
     ScopedInstallation installation = scopedInstallation(project, temporaryDirectory.resolve("home"), standardSkills);
@@ -117,18 +115,17 @@ class AgentSkillContentAndScopeTest {
     Path claudeSkills = Files.writeString(claude.resolve("skills"), "Existing file\n");
     AgentSkillInstallationRequest request = new AgentSkillInstallationRequest(AgentSkillInstallationScope.LOCAL, STANDARD);
 
-    Throwable failure = catchThrowable(() -> installation.installer().install(request));
+    AgentSkillInstallationResult result = installation.installer().install(request);
 
-    assertThat(failure)
-      .isInstanceOf(AgentSkillInstallationException.class)
-      .hasMessageContainingAll("Could not inspect skill directories", standardSkills.toString(), claudeSkills.toString());
-    assertThat(project.resolve(".agents")).doesNotExist();
+    assertThat(result.status()).isEqualTo(AgentSkillInstallationStatus.INSTALLED);
+    assertThat(result.path().path()).isEqualTo(standardSkills.resolve("seed4j-cli"));
+    assertThat(installation.fixture().destinationFileSnapshot()).isEqualTo(installation.fixture().bundledFileSnapshot());
     assertThat(Files.readString(claudeSkills)).isEqualTo("Existing file\n");
   }
 
   @Test
   @EnabledOnOs({ OS.LINUX, OS.MAC })
-  void shouldLeaveTheSelectedDestinationUntouchedWhenTheOtherSkillsLinkIsDangling(@TempDir Path temporaryDirectory) throws IOException {
+  void shouldInstallWhenTheOtherSkillsLinkIsDangling(@TempDir Path temporaryDirectory) throws IOException {
     Path project = temporaryDirectory.resolve("project");
     Path standardSkills = project.resolve(".agents/skills");
     ScopedInstallation installation = scopedInstallation(project, temporaryDirectory.resolve("home"), standardSkills);
@@ -136,12 +133,11 @@ class AgentSkillContentAndScopeTest {
     Path claudeSkills = Files.createSymbolicLink(claude.resolve("skills"), Path.of("missing"));
     AgentSkillInstallationRequest request = new AgentSkillInstallationRequest(AgentSkillInstallationScope.LOCAL, STANDARD);
 
-    Throwable failure = catchThrowable(() -> installation.installer().install(request));
+    AgentSkillInstallationResult result = installation.installer().install(request);
 
-    assertThat(failure)
-      .isInstanceOf(AgentSkillInstallationException.class)
-      .hasMessageContainingAll("Could not inspect skill directories", standardSkills.toString(), claudeSkills.toString());
-    assertThat(project.resolve(".agents")).doesNotExist();
+    assertThat(result.status()).isEqualTo(AgentSkillInstallationStatus.INSTALLED);
+    assertThat(result.path().path()).isEqualTo(standardSkills.resolve("seed4j-cli"));
+    assertThat(installation.fixture().destinationFileSnapshot()).isEqualTo(installation.fixture().bundledFileSnapshot());
     assertThat(claude.resolve("missing")).doesNotExist();
     assertThat(Files.readSymbolicLink(claudeSkills)).isEqualTo(Path.of("missing"));
   }

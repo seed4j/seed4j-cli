@@ -50,11 +50,14 @@ an installed tree that differs from the bundled skill and gives the refresh comm
 | `<current-working-directory>/.claude/skills/seed4j-cli` | `seed4j skill install --claude`          |
 | `<user-home>/.claude/skills/seed4j-cli`                 | `seed4j skill install --claude --global` |
 
-Global skill checks use the same CLI home as `--global`, derived from Java's `user.home`. If the launcher cannot
-determine that home, project skill checks and npm release notices remain available.
+Global skill checks use the JVM's `user.home`, matching `--global` when the CLI home is derived from that property.
+Spring-only home overrides are outside this guarantee. If the launcher cannot determine the JVM home, project skill
+checks and npm release notices remain available.
 
 The launcher checks each path independently and reports each difference at most once per rolling 24 hours. Notices are
-advisory. Running the suggested command replaces manual edits and stale files only in its selected entry. The launcher
+advisory. Running the suggested command replaces manual edits and stale files in its selected entry. When two paths
+share a physical directory, both may produce notices for the same differing skill. Refreshing either path updates the
+shared skill, and subsequent eligible checks see the bundled content through both paths. The launcher
 suppresses notices during completion generation, skill installation, and unsuccessful commands. Direct JAR invocations
 and the stable npm channel do not perform these checks.
 
@@ -65,7 +68,8 @@ installed and available version pair is reported at most once per rolling 24 hou
 successful result without treating it as fresh. The next check becomes eligible after one, five, fifteen, then sixty
 minutes of consecutive failures, with sixty minutes thereafter. Checks resume only when the CLI is invoked again.
 
-Skill inspection detects existing symbolic links without intentionally opening their targets. On Windows, the advisory
+Skill inspection detects existing symbolic links at the selected skill entry and within the tree without intentionally
+opening their targets. Symbolic links in the parent paths are supported. On Windows, the advisory
 check uses paths and cannot prevent a link swapped in during inspection from being traversed; Linux and macOS use
 directory handles for this protection. The check remains read-only on every platform.
 

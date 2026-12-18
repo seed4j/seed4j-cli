@@ -562,14 +562,14 @@ When any filesystem entry already occupied the destination, a successful replace
 Updated Seed4J CLI skill at <absolute-normalized-path>.
 ```
 
-An identical reinstall is still `Updated`. Each installation is refreshed independently. The CLI replaces the complete
-selected `seed4j-cli` entry, including manual changes and stale files, and preserves sibling skills, other installations,
-and agent configuration. A symbolic link at the selected `seed4j-cli` entry is replaced without following it. The bundled
+An identical reinstall is still `Updated`. Installations in distinct physical directories are refreshed independently.
+The CLI replaces the complete selected `seed4j-cli` entry, including manual changes and stale files, and preserves
+sibling skills, separate installations, and agent configuration. A symbolic link at the selected `seed4j-cli` entry is
+replaced without following it. The bundled
 files come from the same CLI JAR and require no download.
 
-At the selected scope, `.agents/skills` and `.claude/skills` must resolve to physically distinct directories. Symbolic
-links in either parent path are supported, including links to shared storage. If both paths lead to the same directory,
-the command reports both paths on `stderr` and exits with `1` before creating directories or changing any installation.
+Symbolic links in either parent path are supported. If `.agents/skills` and `.claude/skills` lead to the same physical
+directory, installing or refreshing through either path publishes the shared skill visible through both paths.
 
 The experimental npm launcher checks the four installed trees independently against the complete skill bundled with
 the active CLI. After a successful command, a notice identifies the differing path and suggests its refresh command

@@ -19,8 +19,8 @@ agent plugins, changes to `ai-context`, and cross-agent discovery or deduplicati
 
 Seed4J CLI MUST ship one canonical skill tree in its JAR. Every installation publishes the complete bundled tree as regular files
 and directories, including `SKILL.md` and its references. The npm package uses the same JAR and skill manifest. Separate invocations
-can install the same bundle in multiple destinations. Each installed tree is refreshed independently. Installation MUST work offline
-without Claude Code installed, agent configuration changes, or symbolic link creation.
+can install the same bundle in multiple destinations. Installations in distinct physical directories are refreshed independently.
+Installation MUST work offline without Claude Code installed, agent configuration changes, or symbolic link creation.
 
 ## Installation and refresh command
 
@@ -41,15 +41,14 @@ working directory. User scope uses the CLI home derived from `user.home`. The co
 options and scope base. Alternate Claude Code configuration directories are outside this contract.
 
 Each invocation MUST operate on exactly one selected `seed4j-cli` entry. It MUST create missing parent directories in that target
-and preserve sibling skills, other installations, and existing agent configuration. First installation and replacement MUST retain
-the existing `Installed` and `Updated` messages on `stdout` with the selected absolute, lexically normalized path. The existing
+and preserve sibling skills, physically separate installations, and existing agent configuration. First installation and replacement
+MUST retain the existing `Installed` and `Updated` messages on `stdout` with the selected absolute, lexically normalized path. The existing
 exit codes and `stderr` failure behavior apply to both directory conventions.
 
-At the selected scope, the installer MUST compare the physical locations of `.agents/skills` and `.claude/skills` before
-creating either directory or publishing the skill. Symbolic links in the parent paths MUST be supported when the locations
-are distinct. If the paths lead to the same directory, including a directory that has yet to be created, the command MUST
-exit with code `1`, identify both paths on `stderr`, and leave both installations untouched. A path that cannot be inspected
-MUST cause an installation failure before publication.
+Symbolic links in the parent paths MUST be supported, including when `.agents/skills` and `.claude/skills` lead to the
+same physical directory or to a common directory that has yet to be created. Installing or refreshing through either path
+MUST publish the shared skill visible through both paths. An invalid unselected parent path MUST NOT prevent installation
+at the selected destination. Failures at the selected path retain the existing failure and recovery behavior.
 
 The existing ownership and recoverable publication rules apply to the selected entry in either convention. Explicit installation
 replaces the entire selected `seed4j-cli` entry, including manual modifications and stale files. An entry that is a symbolic link
@@ -63,14 +62,17 @@ in the active package. An eligible notice MUST identify the differing destinatio
 Destination selection for the notice MUST depend on the path inspected. A caller's agent, process ancestry, and agent-specific
 environment signals MUST NOT affect the recommended command.
 
-For global checks, `<user-home>` MUST use the same CLI home derived from Java's `user.home` as the corresponding `--global`
-invocations. If the launcher cannot establish the Java home, it MUST skip the global skill checks while continuing to evaluate
-project skills and npm releases. The notification cache MUST remain under the home returned by Node's `os.homedir()`.
+For global checks, `<user-home>` MUST use the JVM's `user.home`, matching the corresponding `--global` invocations when
+the CLI home is derived from that property. Spring-only home overrides are outside this guarantee. If the launcher cannot
+establish the JVM home, it MUST skip the global skill checks while continuing to evaluate project skills and npm releases.
+The notification cache MUST remain under the home returned by Node's `os.homedir()`.
 
 The launcher MUST evaluate each installed destination independently. Missing destinations and identical installations produce no
 skill notice. If installations in the same scope both differ, the launcher MUST report each eligible destination separately, subject
-to the existing once per rolling 24-hour period limit per destination. An unreadable destination MUST retain the existing advisory
-failure behavior. The existing read-only inspection and symbolic link protections apply to the additional locations. The launcher
+to the existing once per rolling 24-hour period limit per destination. This includes paths to a shared physical directory.
+Refreshing either shared path MUST make the bundled content visible through both, so subsequent eligible checks report no
+difference for either. An unreadable destination MUST retain the existing advisory failure behavior.
+The existing read-only inspection and symbolic link protections apply to the additional locations. The launcher
 MUST leave every skill installation untouched.
 
 The existing notification eligibility, npm release notice, and output behavior apply. The bundled skill MUST continue to direct the
@@ -85,27 +87,34 @@ selected tree. The experimental npm launcher owns advisory comparison and render
 
 The implementation MUST update CLI help, the README, the commands reference, and the experimental channel documentation with the
 relevant installation and refresh behavior. Documentation MUST explain that the `--claude` form installs only into the selected
-Claude Code directory, that installed trees are refreshed individually, and that explicit refresh replaces manual changes within
-the selected skill entry. The CLI implementation targets a PR to `main` and uses the existing checked synchronization and release
-flow to reach the experimental channel. See [repository workflows](../../documentation/workflows.md#synchronize-stable-changes-into-experimental).
+Claude Code directory, that physically separate installations are refreshed independently, that shared parent paths expose the same
+updated skill, and that explicit refresh replaces manual changes within the selected skill entry. The CLI implementation targets a PR
+to `main` and uses the existing checked synchronization and release flow to reach the experimental channel.
+See [repository workflows](../../documentation/workflows.md#synchronize-stable-changes-into-experimental).
 
 ## Acceptance and evidence
 
 - **Destination selection.** Exercise all four invocations through the CLI with isolated working and user directories. Verify the
-  complete bundled tree, exact success status and destination, and preservation of other destinations and sibling skills. For a
-  fresh `--claude` installation, the corresponding `.agents/skills/seed4j-cli` entry MUST remain absent. Include regression coverage
-  for both invocations without `--claude`.
+  complete bundled tree, exact success status and destination, and preservation of physically separate destinations and sibling skills.
+  With physically separate parent directories, a fresh `--claude` installation MUST leave the corresponding `.agents/skills/seed4j-cli`
+  entry absent. Include regression coverage for both invocations without `--claude`.
+- **Shared and unselected parent paths.** Exercise all four invocations with linked parent paths leading to one physical skill tree
+  containing modified and stale files. Verify the exact selected-path success message, bundled tree through both aliases, preserved
+  parent link and sibling skill, and removal of the stale file. Verify first installation into a shared parent that does not yet exist,
+  and successful standard installation with a regular file or dangling symbolic link at the unselected Claude Code parent path.
 - **Replacement and recovery.** Exercise an existing Claude Code installation with modified and stale files. Verify that the selected
-  tree matches the bundle after refresh and the other tree's bytes are preserved. Verify that a recoverable publication failure
-  preserves the previous installation and reports failure for the selected destination.
+  tree matches the bundle after refresh and the physically separate tree's bytes are preserved. Verify that a recoverable publication
+  failure preserves the previous installation and reports failure for the selected destination.
 - **Packaged distribution.** Verify the local and global Claude Code paths through the packaged JAR and real packed npm launcher.
   Confirm that the installed tree matches the single bundled skill and that installation requires no download.
 - **Notice and refresh.** Use isolated destinations with one current and one differing installation. Cover a difference under each
   directory convention and each scope. The launcher MUST display the affected path and exact refresh command. Execute the
-  recommended command and compare the resulting files with the bundled tree, verifying that the other installation's bytes are
-  preserved. A subsequent notice check with independent throttle state MUST report no difference for the refreshed installation.
-  Verify that when both installations differ, one command refreshes just its own destination and the other remains eligible for its
-  own notice. Exercise the inherited notice suppression and output behavior through the npm launcher tests.
+  recommended command and compare the resulting files with the bundled tree, verifying that the physically separate installation's
+  bytes are preserved. A subsequent notice check with independent throttle state MUST report no difference for the refreshed installation.
+  Verify that when both physically separate installations differ, one command refreshes its own destination and the other remains
+  eligible for its own notice. With a shared project skill, verify both path-based notices, execute one suggested command through the packed launcher,
+  compare both aliases with the bundle, and verify neither path produces a subsequent notice after resetting the throttle.
+  Exercise the inherited notice suppression, Java-home selection, and output behavior through the npm launcher tests.
 - **Claude Code discovery.** In fresh Claude Code sessions using isolated configuration, verify that `/seed4j-cli` is available after
   a project installation from that project and after a user installation from an unrelated working directory. Use a setup with no
   other `seed4j-cli` installations so the observed skill can be attributed to the selected scope. Filesystem and launcher tests MUST

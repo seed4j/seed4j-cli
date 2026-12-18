@@ -64,12 +64,15 @@ seed4j skill install
 
 The default destination is `<current-working-directory>/.agents/skills/seed4j-cli`. For Claude Code, run
 `seed4j skill install --claude` to install only into `<current-working-directory>/.claude/skills/seed4j-cli`.
-Use `seed4j skill install --global` for the standard directory in your home, or `seed4j skill install --claude --global`
+Use `seed4j skill install --global` for `<user-home>/.agents/skills/seed4j-cli`, or `seed4j skill install --claude --global`
 for `<user-home>/.claude/skills/seed4j-cli`.
 
 A first installation prints `Installed Seed4J CLI skill at <absolute-path>.` A replacement prints
-`Updated Seed4J CLI skill at <absolute-path>.` Run the same command to refresh each installation independently.
+`Updated Seed4J CLI skill at <absolute-path>.` Run the same command to refresh installations in distinct physical
+directories independently. If `.agents/skills` and `.claude/skills` share a physical directory through symbolic links,
+refreshing either path updates the shared skill visible through both.
 Updating replaces manual changes and stale files in the selected `seed4j-cli` entry and preserves sibling skills.
+A symbolic link at that entry is replaced without following its target.
 Success exits `0`, invalid usage exits `2`, and an unexpected resource or filesystem failure exits `1` without a success
 line. Installation works offline with the skill bundled in the running CLI, including on systems without Claude Code.
 

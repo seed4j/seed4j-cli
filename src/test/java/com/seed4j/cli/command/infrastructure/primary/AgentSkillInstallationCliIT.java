@@ -91,7 +91,7 @@ class AgentSkillInstallationCliIT {
   @ParameterizedTest
   @MethodSource("installationDestinations")
   @EnabledOnOs({ OS.LINUX, OS.MAC })
-  void shouldPreserveTheExistingSkillWhenBothConventionsShareADirectory(
+  void shouldRefreshTheExistingSkillWhenBothConventionsShareADirectory(
     String relativeDestination,
     List<String> options,
     @TempDir Path temporaryDirectory
@@ -102,30 +102,27 @@ class AgentSkillInstallationCliIT {
     Path standardSkills = base.resolve(".agents/skills");
     Path claudeSkills = base.resolve(".claude/skills");
     writeProjectFile(base, ".agents/skills/seed4j-cli/SKILL.md", "Existing skill\n");
-    writeProjectFile(base, ".agents/skills/seed4j-cli/extra.md", "Keep this file\n");
+    writeProjectFile(base, ".agents/skills/seed4j-cli/stale.md", "Stale\n");
+    writeProjectFile(base, ".agents/skills/sibling/SKILL.md", "Sibling skill\n");
     Files.createDirectory(claudeSkills.getParent());
     Files.createSymbolicLink(claudeSkills, standardSkills);
-    Map<Path, String> filesBefore = CliFixture.projectFiles(base);
-    List<Path> entriesBefore;
-    try (Stream<Path> entries = Files.walk(base)) {
-      entriesBefore = entries.sorted().toList();
-    }
+    Path destination = temporaryDirectory.resolve(relativeDestination).toAbsolutePath().normalize();
 
     CliRunResult result = runSkillInstall(temporaryDirectory, TestCliLauncher.class, options);
 
-    assertThat(result.exitCode()).isEqualTo(1);
-    assertThat(result.stdout()).isEmpty();
-    assertThat(result.stderr()).contains(standardSkills.toString(), claudeSkills.toString(), "distinct skill directories");
+    assertThat(result.exitCode()).withFailMessage(result.stderr()).isZero();
+    assertThat(result.stdout()).isEqualTo("Updated Seed4J CLI skill at %s.%n".formatted(destination));
+    assertThat(result.stderr()).isEmpty();
+    assertBundledTree(standardSkills.resolve("seed4j-cli"));
+    assertBundledTree(claudeSkills.resolve("seed4j-cli"));
     assertThat(Files.readSymbolicLink(claudeSkills)).isEqualTo(standardSkills);
-    assertThat(CliFixture.projectFiles(base)).isEqualTo(filesBefore);
-    try (Stream<Path> entries = Files.walk(base)) {
-      assertThat(entries.sorted()).containsExactlyElementsOf(entriesBefore);
-    }
+    assertThat(standardSkills.resolve("seed4j-cli/stale.md")).doesNotExist();
+    assertThat(Files.readString(standardSkills.resolve("sibling/SKILL.md"))).isEqualTo("Sibling skill\n");
   }
 
   @Test
   @EnabledOnOs({ OS.LINUX, OS.MAC })
-  void shouldRejectASharedSkillsDirectoryBeforeCreatingIt(@TempDir Path temporaryDirectory) throws Exception {
+  void shouldInstallIntoASharedSkillsDirectoryBeforeItExists(@TempDir Path temporaryDirectory) throws Exception {
     Path project = Files.createDirectory(temporaryDirectory.resolve("project"));
     Files.createDirectory(temporaryDirectory.resolve("home"));
     Path standard = Files.createDirectory(project.resolve(".agents"));
@@ -133,13 +130,12 @@ class AgentSkillInstallationCliIT {
 
     CliRunResult result = runSkillInstall(temporaryDirectory, TestCliLauncher.class, List.of("--claude"));
 
-    assertThat(result.exitCode()).isEqualTo(1);
-    assertThat(result.stdout()).isEmpty();
-    assertThat(result.stderr()).contains(standard.resolve("skills").toString(), claude.resolve("skills").toString());
+    assertThat(result.exitCode()).withFailMessage(result.stderr()).isZero();
+    assertThat(result.stdout()).isEqualTo("Installed Seed4J CLI skill at %s.%n".formatted(claude.resolve("skills/seed4j-cli")));
+    assertThat(result.stderr()).isEmpty();
+    assertBundledTree(standard.resolve("skills/seed4j-cli"));
+    assertBundledTree(claude.resolve("skills/seed4j-cli"));
     assertThat(Files.readSymbolicLink(claude)).isEqualTo(Path.of(".agents"));
-    try (Stream<Path> entries = Files.list(standard)) {
-      assertThat(entries).isEmpty();
-    }
   }
 
   @Test
