@@ -40,11 +40,26 @@ active.
 
 After a successful experimental npm invocation, the launcher may print an informational `stderr` notice when a newer
 experimental version is available. It identifies the installed and available versions and suggests
-`npm install -g seed4j-cli@experimental` for a later, opt-in update. It may also report that a local or user-level
-installed agent skill differs from the skill bundled with the active CLI, suggesting `seed4j skill install` or
-`seed4j skill install --global` for the affected destination. Neither notice changes the current command or updates
-anything automatically. Notices are suppressed during completion generation, skill installation, and unsuccessful
-commands; direct JAR invocations and the stable npm channel do not perform these checks.
+`npm install -g seed4j-cli@experimental` for an optional update after the current work. A skill notice identifies
+an installed tree that differs from the bundled skill and gives the refresh command for that exact path.
+
+| Installed skill path                                    | Suggested refresh command                |
+| ------------------------------------------------------- | ---------------------------------------- |
+| `<current-working-directory>/.agents/skills/seed4j-cli` | `seed4j skill install`                   |
+| `<user-home>/.agents/skills/seed4j-cli`                 | `seed4j skill install --global`          |
+| `<current-working-directory>/.claude/skills/seed4j-cli` | `seed4j skill install --claude`          |
+| `<user-home>/.claude/skills/seed4j-cli`                 | `seed4j skill install --claude --global` |
+
+Global skill checks use the JVM's `user.home`, matching `--global` when the CLI home is derived from that property.
+Spring-only home overrides are outside this guarantee. If the launcher cannot determine the JVM home, project skill
+checks and npm release notices remain available.
+
+The launcher checks each path independently and reports each difference at most once per rolling 24 hours. Notices are
+advisory. Running the suggested command replaces manual edits and stale files in its selected entry. When two paths
+share a physical directory, both may produce notices for the same differing skill. Refreshing either path updates the
+shared skill, and subsequent eligible checks see the bundled content through both paths. The launcher
+suppresses notices during completion generation, skill installation, and unsuccessful commands. Direct JAR invocations
+and the stable npm channel do not perform these checks.
 
 The launcher starts a detached Node worker to check the registry while Java runs. It gives the request and response body
 five seconds, with a ten-second worker safety limit. The command does not wait for the worker: a result saved after the
@@ -53,7 +68,8 @@ installed and available version pair is reported at most once per rolling 24 hou
 successful result without treating it as fresh. The next check becomes eligible after one, five, fifteen, then sixty
 minutes of consecutive failures, with sixty minutes thereafter. Checks resume only when the CLI is invoked again.
 
-Skill inspection detects existing symbolic links without intentionally opening their targets. On Windows, the advisory
+Skill inspection detects existing symbolic links at the selected skill entry and within the tree without intentionally
+opening their targets. Symbolic links in the parent paths are supported. On Windows, the advisory
 check uses paths and cannot prevent a link swapped in during inspection from being traversed; Linux and macOS use
 directory handles for this protection. The check remains read-only on every platform.
 
@@ -70,8 +86,8 @@ The attestation result should expose an npm provenance URL and a SLSA provenance
 
 ## Update notification diagnostics
 
-The notification cache is stored at `<user-home>/.cache/seed4j-cli/update-notifications.json`. On Linux and macOS,
-read `~/.cache/seed4j-cli/update-notifications.json` with:
+The notification cache is stored at `.cache/seed4j-cli/update-notifications.json` under the home returned by Node's
+`os.homedir()`, even when Java's `user.home` differs. On Linux and macOS, read `~/.cache/seed4j-cli/update-notifications.json` with:
 
 ```bash
 cat ~/.cache/seed4j-cli/update-notifications.json

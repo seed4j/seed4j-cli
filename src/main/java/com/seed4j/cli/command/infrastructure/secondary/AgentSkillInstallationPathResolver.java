@@ -1,9 +1,9 @@
 package com.seed4j.cli.command.infrastructure.secondary;
 
-import com.seed4j.cli.command.domain.AgentSkillInstallationScope;
+import com.seed4j.cli.command.domain.AgentSkillInstallationRequest;
 import java.nio.file.Path;
 
 @FunctionalInterface
 interface AgentSkillInstallationPathResolver {
-  Path resolve(AgentSkillInstallationScope scope);
+  Path resolve(AgentSkillInstallationRequest request);
 }

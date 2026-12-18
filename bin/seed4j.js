@@ -2,12 +2,12 @@
 
 const { spawn, spawnSync } = require('node:child_process');
 const { writeSync } = require('node:fs');
-const { join } = require('node:path');
+const { isAbsolute, join } = require('node:path');
 const { startNotifications } = require('./update-notifications.js');
 
 const minimumJavaVersion = 25;
 const jarPath = join(__dirname, '..', 'dist', 'seed4j-cli.jar');
-const javaVersion = spawnSync('java', ['--version'], {
+const javaVersion = spawnSync('java', ['-XshowSettings:properties', '--version'], {
   encoding: 'utf8',
   stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -40,10 +40,13 @@ if (javaMajorVersion < minimumJavaVersion) {
   process.exit(1);
 }
 
-const java = spawn('java', ['-jar', jarPath, ...process.argv.slice(2)], {
+const args = process.argv.slice(2);
+const java = spawn('java', ['-jar', jarPath, ...args], {
   stdio: 'inherit',
 });
-const notifications = startNotifications(process.argv.slice(2));
+const reportedJavaHome = javaVersion.stderr?.match(/^ {4}user\.home = ([^\r\n]+)\r?$/m)?.[1];
+const javaHome = reportedJavaHome && isAbsolute(reportedJavaHome) ? reportedJavaHome : undefined;
+const notifications = startNotifications(args, javaHome);
 
 java.on('error', error => {
   if (error.code === 'ENOENT') {
