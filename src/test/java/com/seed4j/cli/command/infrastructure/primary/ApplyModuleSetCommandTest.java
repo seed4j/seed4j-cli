@@ -942,8 +942,12 @@ class ApplyModuleSetCommandTest {
 
     @ParameterizedTest
     @MethodSource("supportedHistoryParameters")
-    void shouldResolveTypedHistoryAtSeed4JBoundary(ModuleSetPropertyType type, Object value, String renderedValue, CapturedOutput output)
-      throws IOException {
+    void shouldResolveTypedHistoryAtSeed4JBoundary(
+      ModuleSetPropertyType type,
+      Object value,
+      String renderedValue,
+      CapturedOutput output
+    ) throws IOException {
       ModuleSetSlug moduleSlug = new ModuleSetSlug("typed-module");
       ModuleSetPropertyKey historyValue = new ModuleSetPropertyKey("historyValue");
       ModuleSetPropertyDefinition property = new ModuleSetPropertyDefinition(
@@ -1544,6 +1548,180 @@ class ApplyModuleSetCommandTest {
         .contains("  first-module  SUCCEEDED", "  second-module  FAILED", "  third-module  SKIPPED")
         .contains("Module set status: PARTIAL_FAILURE");
       assertThat(stderr).hasToString(expectedError);
+    }
+  }
+
+  @Nested
+  class JsonPlan {
+
+    @Test
+    void shouldPrintValidModuleSetPlanAsJson(CapturedOutput output) throws IOException {
+      Path projectPath = setupEmptyProjectTestFolder();
+      String[] args = {
+        "apply-set",
+        "init",
+        "--project-path",
+        projectPath.toString(),
+        "--project-name",
+        "Sample application",
+        "--base-name",
+        "sampleApplication",
+        "--node-package-manager",
+        "npm",
+        "--plan",
+        "--json",
+      };
+
+      int exitCode = commandLine(modules, projects).execute(args);
+
+      assertThat(exitCode).isZero();
+      assertThat(projects.get(projectPath.toString()).modules()).isEmpty();
+      assertThat(projectPath.resolve(".git")).doesNotExist();
+      assertThat(output.getErr()).isEmpty();
+      assertThat(output.getOut())
+        .startsWith(
+          """
+          {
+            "schemaVersion" : 1,
+            "valid" : true,
+            "projectPath" : "%s",
+            "requestedModules" : [ "init" ],
+            "executionOrder" : [ {
+              "module" : "init",
+              "reapplied" : false
+            } ],
+            "commitMode" : "enabled",
+            "detailedPlanning" : "evaluated",
+            "dependencies" : [ ],
+            "parameters" : [ {
+          """.formatted(projectPath)
+        )
+        .contains(
+          """
+              "key" : "baseName",
+              "value" : "sampleApplication",
+              "source" : "explicit",
+              "cliOption" : "--base-name"
+          """
+        )
+        .endsWith(
+          """
+            } ],
+            "missingRequiredParameters" : [ ],
+            "problems" : [ ],
+            "warnings" : [ ]
+          }
+          """
+        );
+    }
+
+    @Test
+    void shouldPrintInvalidModuleSetPlanAsJsonOnStdoutWithUsageExitCode(CapturedOutput output) throws IOException {
+      Path projectPath = java.nio.file.Files.createTempDirectory("seed4j-cli-apply-set-json-");
+      String[] args = { "apply-set", "seed4j-extension", "--project-path", projectPath.toString(), "--plan", "--json" };
+
+      int exitCode = commandLine(modules, projects).execute(args);
+
+      assertThat(exitCode).isEqualTo(2);
+      assertThat(output.getErr()).isEmpty();
+      assertThat(output.getOut())
+        .contains("\"valid\" : false,")
+        .contains(
+          """
+            "dependencies" : [ {
+              "type" : "feature",
+              "slug" : "java-build-tool",
+              "status" : "missing",
+              "provider" : null,
+              "candidates" : [ "gradle-java", "maven-java" ],
+              "requiredBy" : [ "seed4j-extension" ]
+            }, {
+          """
+        );
+      try (Stream<Path> entries = java.nio.file.Files.list(projectPath)) {
+        assertThat(entries).isEmpty();
+      }
+    }
+
+    @Test
+    void shouldPrintPlanningProblemsWithStableCodes(CapturedOutput output) {
+      String[] args = { "apply-set", "init", "unknown-module", "--plan", "--json" };
+
+      int exitCode = commandLine(modules, projects).execute(args);
+
+      assertThat(exitCode).isEqualTo(2);
+      assertThat(output.getOut()).contains(
+        """
+          "problems" : [ {
+            "code" : "unknown_requested_modules",
+            "message" : "Unknown requested modules: unknown-module"
+          } ],
+        """
+      );
+    }
+
+    @Test
+    void shouldPrintDirtyWorktreeWarningInJsonInsteadOfStderr(CapturedOutput output) throws IOException {
+      Path projectPath = setupProjectTestFolder();
+      java.nio.file.Files.writeString(projectPath.resolve("existing-change.txt"), "keep me");
+      String[] args = {
+        "apply-set",
+        "init",
+        "--project-path",
+        projectPath.toString(),
+        "--project-name",
+        "Sample application",
+        "--base-name",
+        "sampleApplication",
+        "--node-package-manager",
+        "npm",
+        "--plan",
+        "--json",
+      };
+
+      int exitCode = commandLine(modules, projects).execute(args);
+
+      assertThat(exitCode).isZero();
+      assertThat(output.getErr()).isEmpty();
+      assertThat(output.getOut()).contains(
+        """
+          "warnings" : [ {
+            "code" : "dirty_git_worktree",
+            "message" : "Git worktree %s is dirty; module commits in a later execution can include or be affected by pre-existing changes. This plan is read-only; no modules will be applied."
+          } ]
+        """.formatted(projectPath)
+      );
+    }
+
+    @Test
+    void shouldRejectJsonWithoutPlanBeforePlanningOrApplying(CapturedOutput output) throws IOException {
+      Path projectPath = setupProjectTestFolder();
+      String[] args = {
+        "apply-set",
+        "init",
+        "--project-path",
+        projectPath.toString(),
+        "--project-name",
+        "Sample application",
+        "--base-name",
+        "sampleApplication",
+        "--node-package-manager",
+        "npm",
+        "--json",
+      };
+
+      int exitCode = commandLine(modules, projects).execute(args);
+
+      assertThat(exitCode).isEqualTo(2);
+      assertThat(projects.get(projectPath.toString()).modules()).isEmpty();
+      assertThat(GitTestUtil.getCommits(projectPath)).isEmpty();
+      assertThat(output.getOut()).isEmpty();
+      assertThat(output.getErr()).isEqualTo(
+        """
+        --json is only supported with --plan. Run `seed4j apply-set <module-slug>... --plan --json` to inspect the plan as JSON.
+        No changes were applied.
+        """
+      );
     }
   }
 

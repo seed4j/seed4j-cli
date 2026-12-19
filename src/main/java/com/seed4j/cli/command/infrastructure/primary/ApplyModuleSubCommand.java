@@ -24,6 +24,7 @@ class ApplyModuleSubCommand implements Callable<Integer> {
   private static final String PROJECT_PATH_OPTION = ApplyModuleCommandSpecFactory.PROJECT_PATH_OPTION;
   private static final String COMMIT_OPTION = ApplyModuleCommandSpecFactory.COMMIT_OPTION;
   private static final String PLAN_OPTION = ApplyModuleCommandSpecFactory.PLAN_OPTION;
+  private static final String JSON_OPTION = JsonOutputOptionSpecFactory.OPTION_NAME;
   private final Seed4JModulesApplicationService modules;
   private final Seed4JModuleResource module;
   private final CommandSpec commandSpec;
@@ -46,6 +47,10 @@ class ApplyModuleSubCommand implements Callable<Integer> {
 
   @Override
   public Integer call() {
+    if (outputFormat().json() && executionMode() == ApplyModuleExecutionMode.APPLY) {
+      return jsonWithoutPlan();
+    }
+
     String projectPath = projectPath();
     ProjectHistorySummary history = projects.get(projectPath);
     return executionMode() == ApplyModuleExecutionMode.PLAN ? plan(projectPath, history) : apply(projectPath, history);
@@ -57,8 +62,16 @@ class ApplyModuleSubCommand implements Callable<Integer> {
       parametersFromOptions(),
       history.properties()
     );
-    System.out.print(new ApplyModulePlanRenderer().render(module.slug().get(), projectPath, dependencyPlan(history), resolvedParameters));
+    System.out.print(planOutput(projectPath, dependencyPlan(history), resolvedParameters));
     return ExitCode.OK;
+  }
+
+  private String planOutput(String projectPath, ApplyModuleDependencyPlan dependencyPlan, ResolvedModuleParameters parameters) {
+    if (outputFormat().json()) {
+      return new ApplyModulePlanJsonRenderer().render(module.slug().get(), projectPath, dependencyPlan, parameters);
+    }
+
+    return new ApplyModulePlanRenderer().render(module.slug().get(), projectPath, dependencyPlan, parameters);
   }
 
   private ApplyModuleDependencyPlan dependencyPlan(ProjectHistorySummary history) {
@@ -86,6 +99,19 @@ class ApplyModuleSubCommand implements Callable<Integer> {
   private void applyModule(String projectPath, Map<String, Object> parameters) {
     Seed4JModuleProperties properties = new Seed4JModuleProperties(projectPath, commitEnabled(), parameters);
     modules.apply(new Seed4JModuleToApply(module.slug(), properties));
+  }
+
+  private Integer jsonWithoutPlan() {
+    System.err.print(
+      "--json is only supported with --plan. Run `seed4j apply %s --plan --json` to inspect the plan as JSON.%nNo changes were applied.%n".formatted(
+        module.slug().get()
+      )
+    );
+    return ExitCode.USAGE;
+  }
+
+  private CommandOutputFormat outputFormat() {
+    return CommandOutputFormat.from(commandSpec.findOption(JSON_OPTION).getValue());
   }
 
   private ApplyModuleExecutionMode executionMode() {

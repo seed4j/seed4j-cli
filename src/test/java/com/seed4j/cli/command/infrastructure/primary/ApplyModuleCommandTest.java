@@ -1001,4 +1001,159 @@ class ApplyModuleCommandTest {
       assertThat(projectPropertyValue(projectPath, PACKAGE_NAME)).isEqualTo("com.my.company");
     }
   }
+
+  @Nested
+  class JsonPlan {
+
+    @Test
+    void shouldPrintInitPlanAsJsonWithParameterSources(CapturedOutput output) throws IOException {
+      Path projectPath = setupProjectTestFolder();
+      String[] args = {
+        "apply",
+        "init",
+        "--project-path",
+        projectPath.toString(),
+        "--base-name",
+        "seed4jSampleApplication",
+        "--project-name",
+        "Seed4J Sample Application",
+        "--node-package-manager",
+        "pnpm",
+        "--plan",
+        "--json",
+      };
+
+      int exitCode = commandLine(modules, projects).execute(args);
+
+      assertThat(exitCode).isZero();
+      assertThat(GitTestUtil.getCommits(projectPath)).isEmpty();
+      assertThat(projects.get(projectPath.toString()).modules()).isEmpty();
+      assertThat(output.getOut())
+        .startsWith(
+          """
+          {
+            "schemaVersion" : 1,
+            "module" : "init",
+            "projectPath" : "%s",
+            "ready" : true,
+            "dependencies" : [ ],
+            "parameters" : [ {
+              "key" : "projectName",
+              "value" : "Seed4J Sample Application",
+              "source" : "explicit",
+              "cliOption" : "--project-name"
+            }, {
+          """.formatted(projectPath)
+        )
+        .contains(
+          """
+              "key" : "endOfLine",
+              "value" : "lf",
+              "source" : "default",
+              "cliOption" : "--end-of-line"
+          """
+        )
+        .endsWith(
+          """
+            } ],
+            "missingRequiredParameters" : [ ]
+          }
+          """
+        )
+        .doesNotContain("No changes were applied.");
+    }
+
+    @Test
+    void shouldPrintPendingModuleAndFeatureDependenciesAsJson(CapturedOutput output) throws IOException {
+      Path projectPath = setupProjectTestFolder();
+      String[] initArgs = {
+        "apply",
+        "init",
+        "--project-path",
+        projectPath.toString(),
+        "--base-name",
+        "seed4jSampleApplication",
+        "--project-name",
+        "Seed4J Sample Application",
+        "--node-package-manager",
+        "npm",
+      };
+      assertThat(commandLine(modules, projects).execute(initArgs)).isZero();
+      String[] mavenJavaArgs = { "apply", "maven-java", "--project-path", projectPath.toString(), "--package-name", "com.mycompany.myapp" };
+      assertThat(commandLine(modules, projects).execute(mavenJavaArgs)).isZero();
+      List<String> commitsBeforePlan = GitTestUtil.getCommits(projectPath);
+      String[] planArgs = { "apply", "sonarqube-java-backend", "--project-path", projectPath.toString(), "--plan", "--json" };
+
+      int exitCode = commandLine(modules, projects).execute(planArgs);
+
+      assertThat(exitCode).isZero();
+      assertThat(GitTestUtil.getCommits(projectPath)).isEqualTo(commitsBeforePlan);
+      assertThat(output.getOut()).contains(
+        """
+          "ready" : false,
+          "dependencies" : [ {
+            "type" : "feature",
+            "slug" : "java-build-tool",
+            "status" : "satisfied_by",
+            "provider" : "maven-java",
+            "candidates" : [ ]
+          }, {
+            "type" : "feature",
+            "slug" : "code-coverage-java",
+            "status" : "pending_choice",
+            "provider" : null,
+            "candidates" : [ "jacoco", "jacoco-with-min-coverage-check" ]
+          } ],
+        """
+      );
+    }
+
+    @Test
+    void shouldPrintMissingRequiredParametersAsJson(CapturedOutput output) throws IOException {
+      Path projectPath = setupProjectTestFolder();
+      String[] args = { "apply", "init", "--project-path", projectPath.toString(), "--plan", "--json" };
+
+      int exitCode = commandLine(modules, projects).execute(args);
+
+      assertThat(exitCode).isZero();
+      assertThat(output.getOut())
+        .contains("\"ready\" : false,")
+        .contains(
+          """
+              "key" : "baseName",
+              "cliOption" : "--base-name"
+          """
+        );
+    }
+
+    @Test
+    void shouldRejectJsonWithoutPlanBeforeApplyingModule(CapturedOutput output) throws IOException {
+      Path projectPath = setupProjectTestFolder();
+      String[] args = {
+        "apply",
+        "init",
+        "--project-path",
+        projectPath.toString(),
+        "--base-name",
+        "seed4jSampleApplication",
+        "--project-name",
+        "Seed4J Sample Application",
+        "--node-package-manager",
+        "npm",
+        "--json",
+      };
+
+      int exitCode = commandLine(modules, projects).execute(args);
+
+      assertThat(exitCode).isEqualTo(2);
+      assertThat(GitTestUtil.getCommits(projectPath)).isEmpty();
+      assertThat(projects.get(projectPath.toString()).modules()).isEmpty();
+      assertThat(output.getErr()).contains(
+        """
+        --json is only supported with --plan. Run `seed4j apply init --plan --json` to inspect the plan as JSON.
+        No changes were applied.
+        """
+      );
+    }
+  }
 }
