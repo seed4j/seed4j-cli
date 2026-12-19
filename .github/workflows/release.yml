@@ -192,7 +192,7 @@ jobs:
 
       - name: 'Release: publish drafted GitHub release'
         if: steps.semantic-release.outputs.released == 'true' && needs.qualify.outputs.channel == 'stable'
-        uses: release-drafter/release-drafter@978bb0b30c5ee8cdd332ced253758157150d43f0 # v7
+        uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7 # v8
         with:
           commitish: ${{ needs.qualify.outputs.sha }}
           name: v${{ steps.semantic-release.outputs.version }}
@@ -292,7 +292,7 @@ jobs:
 
       - name: 'Recovery: publish missing drafted GitHub release'
         if: steps.github-release.outputs.published == 'false'
-        uses: release-drafter/release-drafter@978bb0b30c5ee8cdd332ced253758157150d43f0 # v7
+        uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7 # v8
         with:
           commitish: ${{ steps.release-tag.outputs.sha }}
           name: v${{ inputs.version }}
