@@ -101,7 +101,7 @@ class ApplyModuleDependencyPlanner {
       case FEATURE -> featureStatus(dependency, context);
     };
 
-    return new ApplyModuleDependencyPlanLine(dependencyToken(dependency), status);
+    return new ApplyModuleDependencyPlanLine(dependency.type().name().toLowerCase(), dependency.slug().get(), status);
   }
 
   private static ApplyModuleDependencyStatus moduleStatus(String dependencySlug, Set<String> appliedModules) {
@@ -135,10 +135,6 @@ class ApplyModuleDependencyPlanner {
       .map(module -> module.slug().get())
       .sorted()
       .toList();
-  }
-
-  private static String dependencyToken(Seed4JLandscapeDependency dependency) {
-    return dependency.type().name().toLowerCase() + ":" + dependency.slug().get();
   }
 
   private record DependencyPlanningContext(
