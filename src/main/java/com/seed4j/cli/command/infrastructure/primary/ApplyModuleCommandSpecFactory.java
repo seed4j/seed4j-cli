@@ -22,6 +22,9 @@ class ApplyModuleCommandSpecFactory {
     spec.addOption(new ProjectPathOptionSpecFactory().create());
     spec.addOption(commitOption());
     spec.addOption(planOption());
+    spec.addOption(
+      new JsonOutputOptionSpecFactory().create("With --plan, print the plan as JSON on stdout (stable schema, see schemaVersion)")
+    );
     ModulePropertyOptionSpecFactory optionsFactory = new ModulePropertyOptionSpecFactory();
     properties.stream().map(optionsFactory::moduleOption).forEach(spec::addOption);
   }

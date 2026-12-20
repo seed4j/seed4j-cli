@@ -2,6 +2,7 @@ package com.seed4j.cli.command.infrastructure.primary;
 
 import com.seed4j.cli.shared.error.domain.Assert;
 import java.util.List;
+import java.util.Optional;
 
 record ApplyModuleDependencyStatus(StatusKind kind, String moduleSlug, List<String> candidates) {
   ApplyModuleDependencyStatus {
@@ -39,6 +40,22 @@ record ApplyModuleDependencyStatus(StatusKind kind, String moduleSlug, List<Stri
       case PENDING -> "pending";
       case SATISFIED_BY -> "satisfied by " + moduleSlug;
       case PENDING_CHOICE -> "pending choice: " + String.join(", ", candidates);
+    };
+  }
+
+  String code() {
+    return switch (kind) {
+      case ALREADY_APPLIED -> "already_applied";
+      case PENDING -> "pending";
+      case SATISFIED_BY -> "satisfied_by";
+      case PENDING_CHOICE -> "pending_choice";
+    };
+  }
+
+  Optional<String> provider() {
+    return switch (kind) {
+      case SATISFIED_BY -> Optional.of(moduleSlug);
+      case ALREADY_APPLIED, PENDING, PENDING_CHOICE -> Optional.empty();
     };
   }
 

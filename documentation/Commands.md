@@ -290,8 +290,8 @@ Plan source labels mean:
 - `default`: the module metadata defines a display default and no explicit or historical value exists
 
 Project-history values include a note telling callers they can omit that option to keep the remembered value. Defaults in
-the plan are informational; they are not injected into normal `apply` parameters. JSON output and `--format` are not part
-of this text-only phase.
+the plan are informational; they are not injected into normal `apply` parameters. Add `--json` to `--plan` to get the
+same plan as JSON, see [JSON Output](#json-output).
 
 <a id="plan-a-module-set"></a>
 
@@ -527,6 +527,44 @@ when absent. Usage errors detected by the argument parser and unexpected failure
 - `feature`: the feature this module provides (for example `jacoco` provides `code-coverage-java`), or `null`
 - `dependencies[].type`: `module` or `feature`
 - `dependencies[].hidden`: `true` when a module dependency is not visible in the current catalog
+
+#### `seed4j apply <module> --plan --json`
+
+`--json` is read-only: without `--plan`, `apply` rejects it with exit code `2` before planning or applying anything,
+because execution output stays text-only. The exit code is the same as for the text plan, so `0` even when dependencies
+or parameters are pending. Read the `ready` field rather than relying on the exit code alone.
+
+```json
+{
+  "schemaVersion": 1,
+  "module": "sonarqube-java-backend",
+  "projectPath": ".",
+  "ready": false,
+  "dependencies": [
+    {
+      "type": "feature",
+      "slug": "java-build-tool",
+      "status": "satisfied_by",
+      "provider": "maven-java",
+      "candidates": []
+    },
+    {
+      "type": "feature",
+      "slug": "code-coverage-java",
+      "status": "pending_choice",
+      "provider": null,
+      "candidates": ["jacoco", "jacoco-with-min-coverage-check"]
+    }
+  ],
+  "parameters": [{ "key": "baseName", "value": "myApp", "source": "project_history", "cliOption": "--base-name" }],
+  "missingRequiredParameters": []
+}
+```
+
+- `ready`: `true` when every dependency is satisfied and no required parameter is missing
+- `dependencies[].status`: `already_applied`, `satisfied_by`, `pending` or `pending_choice`
+- `parameters[].value`: keeps its JSON type (string, number or boolean)
+- `parameters[].source`: `explicit`, `project_history` or `default`
 
 ### Bash Completion
 
