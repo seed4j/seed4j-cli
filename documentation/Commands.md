@@ -492,8 +492,9 @@ Exit codes are stable for scripts and agents:
 
 `apply-set` is stricter than the existing single-module plan. `seed4j apply <module> --plan` remains informational and
 returns 0 with pending dependencies or parameters, while `seed4j apply-set ... --plan` returns 2 whenever the combined
-plan is not ready. Existing `seed4j apply <module>` behavior is unchanged. Presets, JSON output, parallel execution,
-automatic dependency/provider selection, and rollback remain outside this command.
+plan is not ready. Existing `seed4j apply <module>` behavior is unchanged. Presets, parallel execution, automatic
+dependency/provider selection, and rollback remain outside this command. `--plan --json` prints the plan as JSON, see
+[JSON Output](#json-output).
 
 ### JSON Output
 
@@ -527,6 +528,53 @@ when absent. Usage errors detected by the argument parser and unexpected failure
 - `feature`: the feature this module provides (for example `jacoco` provides `code-coverage-java`), or `null`
 - `dependencies[].type`: `module` or `feature`
 - `dependencies[].hidden`: `true` when a module dependency is not visible in the current catalog
+
+#### `seed4j apply-set <module-slug>... --plan --json`
+
+`--json` is read-only: without `--plan`, `apply-set` rejects it with exit code `2` before planning or applying anything,
+because execution output stays text-only. Exit codes are the same as for the text plan: `0` for a valid plan and `2` for
+an invalid one. An invalid plan is still printed as JSON on `stdout`, and `stderr` stays empty. The dirty worktree warning
+goes into `warnings` instead of `stderr`.
+
+```json
+{
+  "schemaVersion": 1,
+  "valid": true,
+  "projectPath": ".",
+  "requestedModules": ["init", "maven-java"],
+  "executionOrder": [
+    { "module": "init", "reapplied": false },
+    { "module": "maven-java", "reapplied": false }
+  ],
+  "commitMode": "enabled",
+  "detailedPlanning": "evaluated",
+  "dependencies": [
+    {
+      "type": "module",
+      "slug": "init",
+      "status": "satisfied_by_requested_module",
+      "provider": "init",
+      "candidates": [],
+      "requiredBy": ["maven-java"]
+    }
+  ],
+  "parameters": [{ "key": "projectName", "value": "Sample application", "source": "explicit", "cliOption": "--project-name" }],
+  "missingRequiredParameters": [],
+  "problems": [],
+  "warnings": []
+}
+```
+
+- `commitMode`: `enabled` or `disabled`
+- `detailedPlanning`: `evaluated` or `not_evaluated`; when `not_evaluated`, `dependencies` and `parameters` were not
+  computed
+- `dependencies[].status`: `satisfied_by_history`, `satisfied_by_requested_module` or `missing`
+- `parameters[].value`: keeps its JSON type (string, number or boolean)
+- `parameters[].source`: `explicit`, `project_history` or `default`
+- `problems[]` and `warnings[]`: a stable `code` and the human-readable `message` printed in text mode. Problem codes are
+  `duplicate_requested_modules`, `unknown_requested_modules`, `unavailable_requested_modules`, `invalid_project_path`,
+  `execution_order_mismatch`, `property_conflicts`, `history_parameter_type_mismatch` and `unused_explicit_parameters`.
+  The only warning code is `dirty_git_worktree`.
 
 ### Bash Completion
 
