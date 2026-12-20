@@ -45,6 +45,26 @@ class ListModulesCommandCliTest {
   }
 
   @Test
+  void shouldListModulesAsJson(CapturedOutput output) {
+    String[] args = { "list", "--json" };
+
+    int exitCode = commandLine(modules, projects).execute(args);
+
+    assertThat(exitCode).isZero();
+    assertThat(output.getOut())
+      .startsWith("{\n  \"schemaVersion\" : 1,\n  \"modules\" : [ {")
+      .contains(
+        """
+            "slug" : "init",
+            "description" : "Init project",
+            "feature" : null,
+            "dependencies" : [ ]
+        """
+      )
+      .doesNotContain("Available seed4j modules");
+  }
+
+  @Test
   void shouldListModules(CapturedOutput output) {
     String[] args = { "list" };
 
