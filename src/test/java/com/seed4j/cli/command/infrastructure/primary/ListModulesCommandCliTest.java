@@ -36,8 +36,20 @@ class ListModulesCommandCliTest {
 
     assertThat(exitCode).isZero();
     assertThat(output)
-      .containsPattern("(?m)^\\s{2}Module\\s{2,}Dependencies\\s{2,}Description\\s*$")
-      .containsPattern("(?m)^\\s{2}init\\s{2,}-\\s{2,}Init project\\s*$");
+      .containsPattern("(?m)^\\s{2}Module\\s{2,}Dependencies\\s{2,}Description\\s{2,}")
+      .containsPattern("(?m)^\\s{2}init\\s{2,}-\\s{2,}Init project\\s{2,}");
+  }
+
+  @Test
+  void shouldShowTheSourceOfEachModule(CapturedOutput output) {
+    String[] args = { "list" };
+
+    int exitCode = commandLine(modules).execute(args);
+
+    assertThat(exitCode).isZero();
+    assertThat(output)
+      .containsPattern("(?m)^\\s{2}Module\\s{2,}Dependencies\\s{2,}Description\\s{2,}Source$")
+      .containsPattern("(?m)^\\s{2}init\\s{2,}-\\s{2,}Init project\\s{2,}\\S*seed4j-core-modules\\S*$");
   }
 
   @Test

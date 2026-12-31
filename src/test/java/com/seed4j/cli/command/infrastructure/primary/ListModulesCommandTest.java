@@ -2,6 +2,7 @@ package com.seed4j.cli.command.infrastructure.primary;
 
 import static com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngineFixture.lazyEngine;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -23,6 +24,7 @@ import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
 import com.seed4j.engine.Seed4JEngine;
 import com.seed4j.engine.catalog.Seed4JHiddenModules;
 import com.seed4j.engine.catalog.Seed4JModulesResources;
+import com.seed4j.engine.source.Seed4JModuleSourceId;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -56,15 +58,20 @@ class ListModulesCommandTest {
     ListModulesCommand command = new ListModulesCommand(modules, stableDistribution());
     List<String> expectedLines = List.of(
       "Available seed4j modules (3):",
-      "  %-7s  %-60s  %s".formatted("Module", "Dependencies", "Description"),
-      "  %-7s  %-60s  %s".formatted("alpha", "module:" + "a".repeat(53), "Alpha"),
+      "  %-7s  %-60s  %-11s  %s".formatted("Module", "Dependencies", "Description", "Source"),
+      "  %-7s  %-60s  %-11s  %s".formatted("alpha", "module:" + "a".repeat(53), "Alpha", "test-source"),
       "  %-7s  %-60s  ".formatted("", "a".repeat(51) + " (hidden)"),
       "  %-7s  %-60s  ".formatted("", "module:" + "b".repeat(53)),
       "  %-7s  %-60s  ".formatted("", "b".repeat(51) + " (hidden)"),
-      "  %-7s  %-60s  %s".formatted("bravo", "module:" + "c".repeat(53), "Bravo"),
+      "  %-7s  %-60s  %-11s  %s".formatted("bravo", "module:" + "c".repeat(53), "Bravo", "test-source"),
       "  %-7s  %-60s  ".formatted("", "c".repeat(60)),
       "  %-7s  %-60s  ".formatted("", "c".repeat(51) + " (hidden)"),
-      "  %-7s  %-60s  %s".formatted("charlie", "module:" + "d".repeat(13) + " (hidden), module:" + "e".repeat(13) + " (hidden)", "Charlie")
+      "  %-7s  %-60s  %-11s  %s".formatted(
+        "charlie",
+        "module:" + "d".repeat(13) + " (hidden), module:" + "e".repeat(13) + " (hidden)",
+        "Charlie",
+        "test-source"
+      )
     );
 
     int exitCode = command.call();
@@ -84,7 +91,9 @@ class ListModulesCommandTest {
     int exitCode = command.call();
 
     assertThat(exitCode).isZero();
-    assertThat(output).containsPattern("(?m)^\\s{2}visible-module\\s{2,}module:missing-module \\(hidden\\)\\s{2,}Visible module\\s*$");
+    assertThat(output).containsPattern(
+      "(?m)^\\s{2}visible-module\\s{2,}module:missing-module \\(hidden\\)\\s{2,}Visible module\\s{2,}test-source$"
+    );
   }
 
   @Test
@@ -99,8 +108,8 @@ class ListModulesCommandTest {
 
     assertThat(exitCode).isZero();
     assertThat(output.getOut())
-      .containsPattern("(?m)^  consumer +module:provider +Consumer description$")
-      .containsPattern("(?m)^  provider +- +Provider description$");
+      .containsPattern("(?m)^  consumer +module:provider +Consumer description +test-source$")
+      .containsPattern("(?m)^  provider +- +Provider description +test-source$");
   }
 
   @Test
@@ -191,6 +200,7 @@ class ListModulesCommandTest {
   private static Seed4JModulesResources resources(Seed4JModuleResource... modules) {
     Seed4JModulesResources resources = mock(Seed4JModulesResources.class);
     when(resources.stream()).thenAnswer(_ -> Stream.of(modules));
+    when(resources.source(any())).thenReturn(new Seed4JModuleSourceId("test-source"));
 
     return resources;
   }
