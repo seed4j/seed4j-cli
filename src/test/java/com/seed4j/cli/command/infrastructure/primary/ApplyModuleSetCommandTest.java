@@ -112,6 +112,7 @@ class ApplyModuleSetCommandTest {
         new Seed4JVersionProvider(
           "1",
           "2",
+          "3",
           new com.seed4j.cli.command.application.DistributionMetadataApplicationService(
             com.seed4j.cli.command.domain.distribution.DistributionMetadata::stable
           )

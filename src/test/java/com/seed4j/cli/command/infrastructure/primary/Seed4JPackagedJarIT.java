@@ -110,7 +110,10 @@ class Seed4JPackagedJarIT {
     Run result = cli("--version");
 
     assertThat(result.exitCode()).withFailMessage(result.err()).isZero();
-    assertThat(result.out()).contains("Seed4J version: " + version, "Runtime mode: standard");
+    assertThat(result.out()).contains(
+      "Seed4J version: " + version + System.lineSeparator() + "Seed4J API version: " + System.getProperty("seed4j-api.version"),
+      "Runtime mode: standard"
+    );
     assertThat(seed4jLibraries).containsExactlyInAnyOrder(
       "BOOT-INF/lib/seed4j-api-" + System.getProperty("seed4j-api.version") + ".jar",
       "BOOT-INF/lib/seed4j-engine-" + version + ".jar"

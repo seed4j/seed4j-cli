@@ -16,15 +16,18 @@ class Seed4JVersionProvider implements IVersionProvider {
 
   private final String projectCliVersion;
   private final String projectSeed4JVersion;
+  private final String seed4JApiVersion;
   private final DistributionMetadataApplicationService distribution;
 
   Seed4JVersionProvider(
     @Value("${project.version:}") String projectCliVersion,
     @Value("${project.seed4j-version:}") String projectSeed4JVersion,
+    @Value("${project.seed4j-api-version:}") String seed4JApiVersion,
     DistributionMetadataApplicationService distribution
   ) {
     this.projectCliVersion = projectCliVersion;
     this.projectSeed4JVersion = projectSeed4JVersion;
+    this.seed4JApiVersion = seed4JApiVersion;
     this.distribution = distribution;
   }
 
@@ -42,25 +45,34 @@ class Seed4JVersionProvider implements IVersionProvider {
       .version()
       .map(DependencyVersion::value)
       .orElseGet(() -> resolvedVersion(projectSeed4JVersion, resolvedCliVersion));
+    String resolvedApiVersion = resolvedVersion(seed4JApiVersion, UNKNOWN_VERSION);
     if (metadata.identity().channel().experimental()) {
-      return experimentalVersionOutput(resolvedCliVersion, resolvedSeed4JVersion, metadata);
+      return experimentalVersionOutput(resolvedCliVersion, resolvedSeed4JVersion, resolvedApiVersion, metadata);
     }
 
     return """
     Seed4J CLI v%s
     Seed4J version: %s
-    Runtime mode: standard""".formatted(resolvedCliVersion, resolvedSeed4JVersion);
+    Seed4J API version: %s
+    Runtime mode: standard""".formatted(resolvedCliVersion, resolvedSeed4JVersion, resolvedApiVersion);
   }
 
-  private static String experimentalVersionOutput(String cliVersion, String seed4JVersion, DistributionMetadata metadata) {
+  private static String experimentalVersionOutput(
+    String cliVersion,
+    String seed4JVersion,
+    String apiVersion,
+    DistributionMetadata metadata
+  ) {
     return """
     Seed4J CLI v%s
     Release channel: experimental
     Seed4J version: %s
+    Seed4J API version: %s
     Seed4J upstream commit: %s
     Runtime mode: standard""".formatted(
       cliVersion,
       seed4JVersion,
+      apiVersion,
       metadata.identity().upstreamCommit().map(Seed4JUpstreamCommit::value).orElse(UNKNOWN_VERSION)
     );
   }
