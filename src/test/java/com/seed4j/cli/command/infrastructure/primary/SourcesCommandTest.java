@@ -45,6 +45,23 @@ class SourcesCommandTest {
   }
 
   @Test
+  void shouldListASourceDeclaredTwice(CapturedOutput output) {
+    SourceVersionsReader reader = (sources, resolution) ->
+      List.of(new Seed4JSourceVersions(CORE_MODULES, "3.0.0", "3.0.0"), new Seed4JSourceVersions(CORE_MODULES, "3.0.0", "3.0.0"));
+    SourcesCommand command = new SourcesCommand(engine(List.of(CORE_MODULES, CORE_MODULES)), reader);
+
+    int exitCode = command.call();
+
+    assertThat(exitCode).isZero();
+    assertThat(
+      output
+        .getOut()
+        .lines()
+        .filter(line -> line.startsWith("com.seed4j:seed4j-core-modules"))
+    ).hasSize(2);
+  }
+
+  @Test
   void shouldReportARepositoryFailure(CapturedOutput output) {
     SourceVersionsReader reader = (sources, resolution) -> {
       throw new IllegalStateException("repository down");

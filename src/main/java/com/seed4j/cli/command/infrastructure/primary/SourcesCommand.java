@@ -60,7 +60,7 @@ class SourcesCommand implements Seed4JCommand, Callable<Integer> {
       versions = reader
         .read(sources, engine.resolution())
         .stream()
-        .collect(Collectors.toMap(Seed4JSourceVersions::source, Function.identity()));
+        .collect(Collectors.toMap(Seed4JSourceVersions::source, Function.identity(), (first, duplicate) -> first));
     } catch (RuntimeException e) {
       System.err.println("Cannot read the versions of the module sources: " + e.getMessage());
       return FAILURE;

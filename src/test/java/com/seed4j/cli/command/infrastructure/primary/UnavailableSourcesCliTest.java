@@ -119,6 +119,23 @@ class UnavailableSourcesCliTest {
   }
 
   @Test
+  void shouldReportAnInvalidHiddenResourceByItsKey() throws IOException {
+    configure(
+      """
+        sources-from-classpath: true
+        hidden-resources:
+          slugs:
+            - Not A Slug
+      """
+    );
+
+    Run result = run("list");
+
+    assertThat(result.exitCode()).isEqualTo(1);
+    assertThat(result.err()).contains("seed4j.hidden-resources").doesNotContain(DIAGNOSTIC_PREFIX).doesNotContain("at org.springframework");
+  }
+
+  @Test
   void shouldListModuleCommandsWhenSourcesAreAvailable() throws IOException {
     configure("  sources-from-classpath: true\n");
 

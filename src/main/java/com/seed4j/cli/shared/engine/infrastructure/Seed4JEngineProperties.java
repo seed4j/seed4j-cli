@@ -19,7 +19,7 @@ record Seed4JEngineProperties(
   @DefaultValue SourcesResolutionProperties sourcesResolution
 ) {
   Seed4JHiddenModules hiddenModules() {
-    return new Seed4JHiddenModules(hiddenResources.slugs(), hiddenResources.tags());
+    return hiddenResources.modules;
   }
 
   List<Seed4JDeclaredSource> declaredSources() {
@@ -32,7 +32,14 @@ record Seed4JEngineProperties(
     return sourcesResolution.resolution();
   }
 
-  record HiddenResources(@DefaultValue List<String> slugs, @DefaultValue List<String> tags) {}
+  static final class HiddenResources {
+
+    private final Seed4JHiddenModules modules;
+
+    HiddenResources(@DefaultValue List<String> slugs, @DefaultValue List<String> tags) {
+      modules = new Seed4JHiddenModules(slugs, tags);
+    }
+  }
 
   record SourceProperties(@Nullable String coordinate, @Nullable String path, @DefaultValue List<String> dependencies) {
     private Seed4JDeclaredSource declared(int position) {

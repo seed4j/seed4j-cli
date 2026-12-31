@@ -10,8 +10,12 @@ import com.seed4j.cli.shared.engine.infrastructure.Seed4JEngineProperties.Source
 import com.seed4j.cli.shared.engine.infrastructure.Seed4JEngineProperties.SourcesResolutionProperties;
 import com.seed4j.engine.Seed4JDeclaredSource;
 import com.seed4j.engine.Seed4JEngine;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -71,6 +75,47 @@ class LazySeed4JEngineTest {
   void shouldNotDeclareSourcesWhenUsingTheClasspath() {
     try (LazySeed4JEngine engine = new LazySeed4JEngine(classpathProperties())) {
       assertThat(engine.declaredSources()).isEmpty();
+    }
+  }
+
+  @Test
+  void shouldReleaseTheSourcesOnClose() throws IOException {
+    Path modulesJar = Files.copy(coreModulesJar(), folder.resolve("seed4j-core-modules.jar"));
+    LazySeed4JEngine engine = new LazySeed4JEngine(
+      new Seed4JEngineProperties(
+        new HiddenResources(List.of(), List.of()),
+        List.of(new SourceProperties(null, modulesJar.toString(), List.of())),
+        false,
+        resolution()
+      )
+    );
+    assertThat(engine.engine().modules().stream().map(Seed4JModuleResource::slug).map(Object::toString)).contains("init");
+    assertThat(openDescriptors(modulesJar)).isPositive();
+
+    engine.close();
+
+    assertThat(openDescriptors(modulesJar)).isZero();
+  }
+
+  private static Path coreModulesJar() {
+    return Stream.of(System.getProperty("java.class.path").split(File.pathSeparator))
+      .map(Path::of)
+      .filter(entry -> entry.getFileName().toString().startsWith("seed4j-core-modules-"))
+      .findFirst()
+      .orElseThrow();
+  }
+
+  private static long openDescriptors(Path file) throws IOException {
+    try (Stream<Path> descriptors = Files.list(Path.of("/proc/self/fd"))) {
+      return descriptors.filter(descriptor -> pointsTo(descriptor, file)).count();
+    }
+  }
+
+  private static boolean pointsTo(Path descriptor, Path file) {
+    try {
+      return Files.readSymbolicLink(descriptor).equals(file);
+    } catch (IOException e) {
+      return false;
     }
   }
 
