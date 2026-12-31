@@ -9,6 +9,8 @@ This document provides an overview of the Seed4J CLI commands available in this 
 - [Basic Commands](#basic-commands)
   - [Version](#version)
   - [List Available Modules](#list-available-modules)
+  - [List Module Sources](#list-module-sources)
+  - [Show a Project History](#show-a-project-history)
   - [Apply a Module](#apply-a-module)
   - [Apply a Module Set](#apply-a-module-set)
   - [Bash Completion](#bash-completion)
@@ -18,6 +20,9 @@ This document provides an overview of the Seed4J CLI commands available in this 
 - [Options and Parameters](#options-and-parameters)
   - [Parameters Reuse](#parameter-reuse)
 - [External Configuration](#external-configuration)
+  - [Module Sources](#module-sources)
+  - [Sources Resolution](#sources-resolution)
+  - [Unavailable Module Sources](#unavailable-module-sources)
   - [Hidden Resources](#hidden-resources)
   - [Runtime Mode](#runtime-mode)
 
@@ -62,6 +67,8 @@ This command displays:
 
 - Seed4J CLI version
 - Seed4J version
+- Seed4J API version: a module source runs when it was built with a seed4j-api of the same major version and the same
+  or an earlier minor version
 - Runtime mode (`standard`)
 
 For experimental npm update checks, see [Update notification diagnostics](experimental-channel.md#update-notification-diagnostics)
@@ -71,7 +78,8 @@ Example output in `standard` mode:
 
 ```text
 Seed4J CLI v0.0.1-SNAPSHOT
-Seed4J version: 2.4.0
+Seed4J version: 3.0.0
+Seed4J API version: 3.0.0
 Runtime mode: standard
 ```
 
@@ -83,11 +91,12 @@ To see all available modules that can be applied to your project:
 seed4j list
 ```
 
-This command displays all available modules using three columns:
+This command displays all available modules using four columns:
 
 - `Module`: module slug
 - `Dependencies`: typed dependencies from the visible catalog (`module:<slug>` and `feature:<slug>`)
 - `Description`: module operation description
+- `Source`: the [module source](#module-sources) providing the module, such as `com.seed4j:seed4j-core-modules:3.0.0`
 
 When a module has no dependencies, `Dependencies` displays `-`.
 
@@ -98,9 +107,50 @@ When a `module:<slug>` dependency target is not visible in the current catalog, 
 - natural width is the largest dependencies cell (or the header width)
 - effective width is `min(naturalWidth, 60)`
 - wrapping is deterministic with no truncation
-- continuation lines do not repeat `Module` or `Description`
+- continuation lines do not repeat `Module`, `Description` or `Source`
 
-In `extension` mode, extension-provided modules are added to the standard catalog.
+### List Module Sources
+
+To see the module sources the CLI reads and whether a newer version can be used:
+
+```bash
+seed4j sources
+```
+
+```text
+Source                          Declared  Latest compatible  Status
+com.seed4j:seed4j-core-modules  3.0.0     3.1.0              update available
+com.example:my-extension        1.0.0     1.0.0              up to date (2.0.0 needs a newer Seed4J)
+/home/me/my-extension/target    -         -                  local
+```
+
+- `Declared`: the version written in `seed4j.sources`
+- `Latest compatible`: the latest version of the source this CLI can run (see the Seed4J API version in `seed4j --version`)
+- `Status`: `update available` when `Latest compatible` is newer than `Declared`; `up to date`, followed by the newer
+  version needing a newer Seed4J CLI when there is one; `local` for a source declared by path
+
+The command reads the versions from the Maven repositories without loading the modules, so it works even when the
+modules cannot be loaded. It exits with code `1` when a source entry is invalid or the repositories cannot be read.
+
+### Show a Project History
+
+To see the modules applied to a project and the properties they recorded:
+
+```bash
+seed4j history --project-path my-project
+```
+
+```text
+Applied modules
+  init
+  prettier
+Properties
+  baseName: myApp
+  projectName: My App
+```
+
+`--project-path` defaults to the current folder. A folder where no module was applied prints
+`No Seed4J module applied to <path>.`; a path that is not a folder exits with code `2`.
 
 ### Apply a Module
 
@@ -657,6 +707,63 @@ Seed4J CLI supports external configuration files to customize its behavior. The 
 If this file exists, it will be loaded automatically when the CLI starts.
 
 ### Configuration Options
+
+#### Module Sources
+
+The modules come from module sources: Maven artifacts such as `seed4j-core-modules` or an extension, or folders on
+disk. Without configuration, the CLI reads `com.seed4j:seed4j-core-modules` in the Seed4J version printed by
+`seed4j --version`, resolved from Maven Central the first time and then from the local Maven repository.
+
+Declare the sources in `~/.config/seed4j-cli/config.yml`:
+
+```yaml
+seed4j:
+  sources:
+    - coordinate: com.seed4j:seed4j-core-modules:3.0.0
+    - coordinate: com.example:my-extension:1.0.0
+    - path: /home/me/my-extension/target/classes
+      dependencies:
+        - /home/me/libs/helper.jar
+```
+
+Each entry declares either a `coordinate` (`groupId:artifactId:version`, resolved with its dependencies) or a `path` (a
+folder or a JAR, with the optional `dependencies` it needs). The list replaces the default one: keep the
+`seed4j-core-modules` entry to keep the official modules.
+
+#### Sources Resolution
+
+Maven sources are resolved like Maven does, from the repositories of `~/.m2/settings.xml` into the local repository:
+
+```yaml
+seed4j:
+  sources-resolution:
+    settings: /home/me/.m2/settings.xml
+    local-repository: /home/me/.m2/repository
+    offline: false
+    cache-folder: /home/me/.cache/seed4j
+    snapshots-refresh: 1d
+```
+
+- `settings`: Maven settings file giving the repositories, mirrors and credentials
+- `local-repository`: Maven local repository
+- `offline`: only use the local repository
+- `cache-folder`: folder keeping the resolved sources between runs
+- `snapshots-refresh`: how often a `-SNAPSHOT` source is checked for a newer build
+
+#### Unavailable Module Sources
+
+When the sources cannot be loaded (invalid entry, missing folder, artifact not found, network failure, incompatible
+seed4j-api), the module commands (`list`, `apply`, `apply-set`, `history`, `completion`) print the reason and exit with
+code `1`:
+
+```text
+Seed4J module sources unavailable: <reason>
+Check seed4j.sources in ~/.config/seed4j-cli/config.yml, or run seed4j sources.
+```
+
+`seed4j --version`, `seed4j --help`, `seed4j sources` and `seed4j skill` keep working, so you can fix the
+configuration. An invalid configuration value, such as `snapshots-refresh: soon`, is reported by its key with exit
+code `1`.
 
 #### Hidden Resources
 
