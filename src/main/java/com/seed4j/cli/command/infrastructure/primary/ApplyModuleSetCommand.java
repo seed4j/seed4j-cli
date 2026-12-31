@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 import picocli.CommandLine.Model.CommandSpec;
 
 @Component
-class ApplyModuleSetCommand implements Seed4JCommand {
+class ApplyModuleSetCommand implements Seed4JModuleCommand {
 
   private final ModuleSetPlanningApplicationService planning;
   private final ModuleSetExecutionApplicationService execution;

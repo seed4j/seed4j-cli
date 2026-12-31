@@ -118,7 +118,8 @@ class ApplyModuleSetCommandTest {
         ),
         new com.seed4j.cli.command.application.DistributionMetadataApplicationService(
           com.seed4j.cli.command.domain.distribution.DistributionMetadata::stable
-        )
+        ),
+        modules
       );
       CommandLine earlierCommandLine = new CommandLine(factory.buildCommandSpec());
       factory.buildCommandSpec();

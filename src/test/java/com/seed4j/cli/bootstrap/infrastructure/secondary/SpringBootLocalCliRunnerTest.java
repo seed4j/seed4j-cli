@@ -1,6 +1,7 @@
 package com.seed4j.cli.bootstrap.infrastructure.secondary;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -97,6 +98,15 @@ class SpringBootLocalCliRunnerTest {
     }
 
     @Test
+    void shouldLetOtherStartupFailuresThrough() {
+      IllegalStateException failure = new IllegalStateException("broken");
+      RunnerFixture fixture = new RunnerFixture(new Seed4JCliHome(Path.of("/tmp")), 0);
+      fixture.operations.failure = failure;
+
+      assertThatThrownBy(() -> fixture.run("list")).isSameAs(failure);
+    }
+
+    @Test
     void shouldEnableLazyInitialization() {
       RunnerFixture fixture = new RunnerFixture(new Seed4JCliHome(Path.of("/tmp")), 0);
 
@@ -155,6 +165,7 @@ class SpringBootLocalCliRunnerTest {
     private int bannerModeOffCalls;
     private int webNoneCalls;
     private Boolean lazyInitialization;
+    private RuntimeException failure;
 
     @Override
     public SpringApplicationBuilderOperations bannerModeOff() {
@@ -183,6 +194,9 @@ class SpringBootLocalCliRunnerTest {
     @Override
     public SpringApplicationContextAdapter run(String[] args) {
       runArguments.add(List.of(args));
+      if (failure != null) {
+        throw failure;
+      }
       return new SpringApplicationContextAdapter(null);
     }
   }

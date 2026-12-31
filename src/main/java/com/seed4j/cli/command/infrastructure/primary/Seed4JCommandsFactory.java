@@ -1,7 +1,10 @@
 package com.seed4j.cli.command.infrastructure.primary;
 
 import com.seed4j.cli.command.application.DistributionMetadataApplicationService;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
+import com.seed4j.cli.shared.engine.infrastructure.Seed4JSourcesUnavailableException;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Model.OptionSpec;
@@ -9,18 +12,23 @@ import picocli.CommandLine.Model.OptionSpec;
 @Component
 class Seed4JCommandsFactory {
 
+  private static final List<String> MODULE_COMMANDS = List.of("list", "apply", "apply-set", "history", "completion");
+
   private final List<Seed4JCommand> seed4JCommands;
   private final Seed4JVersionProvider versionProvider;
   private final DistributionMetadataApplicationService distribution;
+  private final LazySeed4JEngine engine;
 
   public Seed4JCommandsFactory(
     List<Seed4JCommand> seed4JCommands,
     Seed4JVersionProvider versionProvider,
-    DistributionMetadataApplicationService distribution
+    DistributionMetadataApplicationService distribution,
+    LazySeed4JEngine engine
   ) {
     this.seed4JCommands = seed4JCommands;
     this.versionProvider = versionProvider;
     this.distribution = distribution;
+    this.engine = engine;
   }
 
   public CommandSpec buildCommandSpec() {
@@ -35,9 +43,29 @@ class Seed4JCommandsFactory {
 
     spec.usageMessage().description(description()).headerHeading("%n").commandListHeading("%nCommands:%n");
 
-    seed4JCommands.forEach(command -> spec.addSubcommand(command.name(), command.spec()));
+    Optional<Seed4JSourcesUnavailableException> unavailability = engine.unavailability();
+    unavailability.ifPresentOrElse(
+      cause -> addCommandsWithoutModules(spec, cause),
+      () -> seed4JCommands.forEach(command -> addCommand(spec, command))
+    );
 
     return spec;
+  }
+
+  private void addCommandsWithoutModules(CommandSpec spec, Seed4JSourcesUnavailableException cause) {
+    seed4JCommands
+      .stream()
+      .filter(command -> !(command instanceof Seed4JModuleCommand))
+      .forEach(command -> addCommand(spec, command));
+    MODULE_COMMANDS.forEach(name -> addCommand(spec, new UnavailableModuleCommand(name, cause)));
+    spec
+      .usageMessage()
+      .footerHeading("%n")
+      .footer("Module commands (%s) are unavailable:".formatted(String.join(", ", MODULE_COMMANDS)), cause.getMessage());
+  }
+
+  private static void addCommand(CommandSpec spec, Seed4JCommand command) {
+    spec.addSubcommand(command.name(), command.spec());
   }
 
   private String description() {

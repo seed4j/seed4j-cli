@@ -4,7 +4,7 @@ import org.springframework.stereotype.Component;
 import picocli.CommandLine.Model.CommandSpec;
 
 @Component
-class CompletionCommand implements Seed4JCommand {
+class CompletionCommand implements Seed4JModuleCommand {
 
   private final BashCompletionCommand bashCompletionCommand;
 

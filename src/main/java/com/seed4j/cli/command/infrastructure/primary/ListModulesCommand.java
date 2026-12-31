@@ -16,7 +16,7 @@ import picocli.CommandLine.ExitCode;
 import picocli.CommandLine.Model.CommandSpec;
 
 @Component
-class ListModulesCommand implements Seed4JCommand, Callable<Integer> {
+class ListModulesCommand implements Seed4JModuleCommand, Callable<Integer> {
 
   private static final int MAX_DEPENDENCIES_COLUMN_WIDTH = 60;
   private static final String COLUMN_SEPARATOR = "  ";

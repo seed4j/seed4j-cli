@@ -46,6 +46,21 @@ class Seed4JPackagedJarIT {
   }
 
   @Test
+  void shouldReportUnavailableSourcesWithAnEmptyRepository() throws IOException, InterruptedException {
+    Map<String, String> emptyRepository = Map.of(
+      "SEED4J_SOURCESRESOLUTION_LOCALREPOSITORY",
+      Files.createDirectory(workspace.resolve("empty-repository")).toString()
+    );
+
+    Run list = cli(emptyRepository, "list");
+    Run version = cli(emptyRepository, "--version");
+
+    assertThat(list.exitCode()).isEqualTo(1);
+    assertThat(list.err()).startsWith("Seed4J module sources unavailable: ");
+    assertThat(version.exitCode()).withFailMessage(version.err()).isZero();
+  }
+
+  @Test
   void shouldUseTheEffectiveJavaHomeForExternalCliConfiguration() throws IOException, InterruptedException {
     Path config = home.resolve(".config/seed4j-cli/config.yml");
     Files.createDirectories(config.getParent());
@@ -283,6 +298,10 @@ class Seed4JPackagedJarIT {
   }
 
   private Run cli(String... arguments) throws IOException, InterruptedException {
+    return cli(Map.of(), arguments);
+  }
+
+  private Run cli(Map<String, String> environment, String... arguments) throws IOException, InterruptedException {
     List<String> command = new ArrayList<>(
       List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Duser.home=" + home, "-jar", jar.toString())
     );
@@ -291,6 +310,7 @@ class Seed4JPackagedJarIT {
     Path stderr = workspace.resolve("cli.stderr");
     ProcessBuilder builder = new ProcessBuilder(command);
     builder.environment().putAll(localSourcesResolution(workspace));
+    builder.environment().putAll(environment);
     Process process = builder.directory(workspace.toFile()).redirectOutput(stdout.toFile()).redirectError(stderr.toFile()).start();
     if (!process.waitFor(45, TimeUnit.SECONDS)) {
       process.destroyForcibly();

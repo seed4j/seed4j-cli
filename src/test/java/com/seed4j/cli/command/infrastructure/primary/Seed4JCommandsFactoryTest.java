@@ -2,6 +2,7 @@ package com.seed4j.cli.command.infrastructure.primary;
 
 import static com.seed4j.cli.command.infrastructure.primary.CliFixture.commandLine;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import com.seed4j.cli.IntegrationTest;
 import com.seed4j.cli.command.application.DistributionMetadataApplicationService;
@@ -80,7 +81,8 @@ class Seed4JCommandsFactoryTest {
     Seed4JCommandsFactory factory = new Seed4JCommandsFactory(
       List.of(),
       new Seed4JVersionProvider("1", "2", new DistributionMetadataApplicationService(() -> experimentalMetadata)),
-      new DistributionMetadataApplicationService(() -> experimentalMetadata)
+      new DistributionMetadataApplicationService(() -> experimentalMetadata),
+      mock(LazySeed4JEngine.class)
     );
     String[] args = { "--help" };
 
@@ -109,7 +111,8 @@ class Seed4JCommandsFactoryTest {
     Seed4JCommandsFactory factory = new Seed4JCommandsFactory(
       List.of(),
       new Seed4JVersionProvider("3.0.0-experimental.4", "externally-overridden-version", distribution),
-      distribution
+      distribution,
+      mock(LazySeed4JEngine.class)
     );
     String[] args = { "--version" };
 

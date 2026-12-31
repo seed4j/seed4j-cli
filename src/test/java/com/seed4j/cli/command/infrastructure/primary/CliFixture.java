@@ -177,7 +177,8 @@ class CliFixture {
     Seed4JCommandsFactory seed4JCommandsFactory = new Seed4JCommandsFactory(
       List.of(listModulesCommand, applyModuleCommand, applyModuleSetCommand, new ExtensionCommand(), completionCommand),
       versionProvider,
-      distribution
+      distribution,
+      modules
     );
 
     CommandLine commandLine = new CommandLine(seed4JCommandsFactory.buildCommandSpec());
