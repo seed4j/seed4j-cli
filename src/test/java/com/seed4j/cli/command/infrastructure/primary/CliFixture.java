@@ -175,7 +175,14 @@ class CliFixture {
     Seed4JVersionProvider versionProvider = new Seed4JVersionProvider(projectCliVersion, projectSeed4JVersion, distribution);
 
     Seed4JCommandsFactory seed4JCommandsFactory = new Seed4JCommandsFactory(
-      List.of(listModulesCommand, applyModuleCommand, applyModuleSetCommand, new ExtensionCommand(), completionCommand),
+      List.of(
+        listModulesCommand,
+        applyModuleCommand,
+        applyModuleSetCommand,
+        new HistoryCommand(modules),
+        new ExtensionCommand(),
+        completionCommand
+      ),
       versionProvider,
       distribution,
       modules
