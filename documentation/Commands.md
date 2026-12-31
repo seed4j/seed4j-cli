@@ -730,6 +730,8 @@ Each entry declares either a `coordinate` (`groupId:artifactId:version`, resolve
 folder or a JAR, with the optional `dependencies` it needs). The list replaces the default one: keep the
 `seed4j-core-modules` entry to keep the official modules.
 
+Write paths in full: `~` is not expanded, and a relative path is read from the folder where you run `seed4j`.
+
 #### Sources Resolution
 
 Maven sources are resolved like Maven does, from the repositories of `~/.m2/settings.xml` into the local repository:
@@ -749,6 +751,8 @@ seed4j:
 - `offline`: only use the local repository
 - `cache-folder`: folder keeping the resolved sources between runs
 - `snapshots-refresh`: how often a `-SNAPSHOT` source is checked for a newer build
+
+As for the sources, write these paths in full: `~` is not expanded.
 
 #### Unavailable Module Sources
 
