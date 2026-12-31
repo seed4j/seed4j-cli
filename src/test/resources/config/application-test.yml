@@ -3,3 +3,5 @@ logging:
 spring:
   main:
     banner-mode: 'off'
+seed4j:
+  sources-from-classpath: true

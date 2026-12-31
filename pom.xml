@@ -49,6 +49,11 @@
     </dependency>
     <dependency>
       <groupId>${seed4j.group-id}</groupId>
+      <artifactId>seed4j-api</artifactId>
+      <version>${seed4j-api.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>${seed4j.group-id}</groupId>
       <artifactId>${seed4j.artifact-id}</artifactId>
       <version>${seed4j.version}</version>
     </dependency>
@@ -56,6 +61,7 @@
       <groupId>${seed4j.group-id}</groupId>
       <artifactId>seed4j-core-modules</artifactId>
       <version>${seed4j.version}</version>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -100,7 +106,9 @@
     <!-- renovate: datasource=maven depName=com.seed4j:seed4j-engine -->
     <seed4j.group-id>com.seed4j</seed4j.group-id>
     <seed4j.artifact-id>seed4j-engine</seed4j.artifact-id>
-    <seed4j.version>2.4.0</seed4j.version>
+    <seed4j.version>2.4.1-SNAPSHOT</seed4j.version>
+    <!-- renovate: datasource=maven depName=com.seed4j:seed4j-api -->
+    <seed4j-api.version>3.0.0-SNAPSHOT</seed4j-api.version>
     <seed4j.release-channel>stable</seed4j.release-channel>
     <seed4j.repository-url>https://repo.maven.apache.org/maven2</seed4j.repository-url>
     <seed4j.unavailable-modules />
@@ -334,6 +342,9 @@
         <configuration>
           <classesDirectory>${project.build.outputDirectory}</classesDirectory>
           <runOrder>alphabetical</runOrder>
+          <systemPropertyVariables>
+            <seed4j-api.version>${seed4j-api.version}</seed4j-api.version>
+          </systemPropertyVariables>
           <includes>
             <include>**/*IT*</include>
             <include>**/*CucumberTest*</include>

@@ -1,7 +1,7 @@
 package com.seed4j.cli.bootstrap.domain;
 
 import com.seed4j.cli.shared.error.domain.Assert;
-import com.seed4j.shared.generation.domain.ExcludeFromGeneratedCodeCoverage;
+import com.seed4j.cli.shared.generation.domain.ExcludeFromGeneratedCodeCoverage;
 import java.util.Arrays;
 import java.util.List;
 

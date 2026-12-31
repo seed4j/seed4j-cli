@@ -56,6 +56,17 @@ jobs:
           BASE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
         run: npx --no-install commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+      - name: 'Setup: checkout seed4j'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: seed4j/seed4j
+          path: seed4j
+          persist-credentials: false
+      - name: 'Setup: install seed4j snapshot'
+        working-directory: seed4j
+        run: |
+          ./mvnw --batch-mode install -pl seed4j-core-modules,seed4j-engine,seed4j-test -am -DskipTests -Djacoco.skip -Djapicmp.skip -Dcheckstyle.skip
+          cd .. && rm -rf seed4j
       - name: 'Start local Sonar'
         run: |
           docker compose -f src/main/docker/sonar.yml up -d \

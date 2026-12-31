@@ -79,7 +79,7 @@ class Seed4JPackagedJarIT {
   }
 
   @Test
-  void shouldReportThePackagedEngineVersionAndShipOnlyTheRuntimeModules() throws IOException, InterruptedException {
+  void shouldReportThePackagedEngineVersionAndShipNoModules() throws IOException, InterruptedException {
     Properties distribution = distribution();
     List<String> seed4jLibraries;
     try (JarFile packaged = new JarFile(jar.toFile())) {
@@ -97,9 +97,8 @@ class Seed4JPackagedJarIT {
     assertThat(result.exitCode()).withFailMessage(result.err()).isZero();
     assertThat(result.out()).contains("Seed4J version: " + version, "Runtime mode: standard");
     assertThat(seed4jLibraries).containsExactlyInAnyOrder(
-      "BOOT-INF/lib/seed4j-api-" + version + ".jar",
-      "BOOT-INF/lib/seed4j-engine-" + version + ".jar",
-      "BOOT-INF/lib/seed4j-core-modules-" + version + ".jar"
+      "BOOT-INF/lib/seed4j-api-" + System.getProperty("seed4j-api.version") + ".jar",
+      "BOOT-INF/lib/seed4j-engine-" + version + ".jar"
     );
     assertThat(coordinate[1]).isEqualTo("seed4j-engine");
     if ("experimental".equals(distribution.getProperty("release-channel"))) {
@@ -142,7 +141,8 @@ class Seed4JPackagedJarIT {
   @ParameterizedTest
   @CsvSource({ "legacy-aggregated.json, history.json", "legacy-action.json, 20261020120000-init.json" })
   void shouldReadLegacyHistoryAndPreferExplicitOptionsWithoutChangingProject(String fixture, String filename)
-    throws IOException, InterruptedException {
+    throws IOException, InterruptedException
+  {
     Path project = workspace.resolve("legacy-project");
     Path history = Files.createDirectories(project.resolve(".seed4j/modules"));
     try (InputStream input = getClass().getResourceAsStream("/history/" + fixture)) {
@@ -289,11 +289,9 @@ class Seed4JPackagedJarIT {
     command.addAll(List.of(arguments));
     Path stdout = workspace.resolve("cli.stdout");
     Path stderr = workspace.resolve("cli.stderr");
-    Process process = new ProcessBuilder(command)
-      .directory(workspace.toFile())
-      .redirectOutput(stdout.toFile())
-      .redirectError(stderr.toFile())
-      .start();
+    ProcessBuilder builder = new ProcessBuilder(command);
+    builder.environment().putAll(localSourcesResolution(workspace));
+    Process process = builder.directory(workspace.toFile()).redirectOutput(stdout.toFile()).redirectError(stderr.toFile()).start();
     if (!process.waitFor(45, TimeUnit.SECONDS)) {
       process.destroyForcibly();
       throw new IllegalStateException("Packaged CLI timed out: " + Files.readString(stderr));
@@ -302,4 +300,15 @@ class Seed4JPackagedJarIT {
   }
 
   private record Run(int exitCode, String out, String err) {}
+
+  private static Map<String, String> localSourcesResolution(Path cacheParent) {
+    return Map.of(
+      "SEED4J_SOURCESRESOLUTION_OFFLINE",
+      "true",
+      "SEED4J_SOURCESRESOLUTION_LOCALREPOSITORY",
+      Path.of(System.getProperty("user.home"), ".m2", "repository").toString(),
+      "SEED4J_SOURCESRESOLUTION_CACHEFOLDER",
+      cacheParent.resolve("seed4j-cache").toString()
+    );
+  }
 }

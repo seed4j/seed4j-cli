@@ -1,10 +1,10 @@
 package com.seed4j.cli.command.infrastructure.primary;
 
+import com.seed4j.api.moduledependency.Seed4JLandscapeDependency;
+import com.seed4j.api.resource.Seed4JModuleResource;
 import com.seed4j.cli.command.application.DistributionMetadataApplicationService;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
-import com.seed4j.module.domain.landscape.Seed4JLandscapeDependency;
-import com.seed4j.module.domain.resource.Seed4JModuleResource;
-import com.seed4j.module.domain.resource.Seed4JModulesResources;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
+import com.seed4j.engine.catalog.Seed4JModulesResources;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -21,10 +21,10 @@ class ListModulesCommand implements Seed4JCommand, Callable<Integer> {
   private static final int MAX_DEPENDENCIES_COLUMN_WIDTH = 60;
   private static final String COLUMN_SEPARATOR = "  ";
 
-  private final Seed4JModulesApplicationService modules;
+  private final LazySeed4JEngine modules;
   private final DistributionMetadataApplicationService distribution;
 
-  public ListModulesCommand(Seed4JModulesApplicationService modules, DistributionMetadataApplicationService distribution) {
+  public ListModulesCommand(LazySeed4JEngine modules, DistributionMetadataApplicationService distribution) {
     this.modules = modules;
     this.distribution = distribution;
   }
@@ -44,7 +44,7 @@ class ListModulesCommand implements Seed4JCommand, Callable<Integer> {
 
   @Override
   public Integer call() {
-    Seed4JModulesResources modulesResources = modules.resources();
+    Seed4JModulesResources modulesResources = modules.engine().modules();
     List<Seed4JModuleResource> sortedModules = modulesResources
       .stream()
       .filter(module -> distribution.metadata().moduleAvailability().available(module.slug().get()))

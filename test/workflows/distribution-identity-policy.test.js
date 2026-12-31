@@ -45,7 +45,12 @@ test('the stable POM has one official Maven authority and no personal snapshot d
   assert.doesNotMatch(dependencies[0], /<scope>|<type>|<classifier>/);
   assert.match(dependencies[1], /<artifactId>seed4j-core-modules<\/artifactId>/);
   assert.match(dependencies[1], /<version>\$\{seed4j\.version\}<\/version>/);
-  assert.doesNotMatch(dependencies[1], /<scope>|<type>|<classifier>/);
+  assert.match(dependencies[1], /<scope>test<\/scope>/);
+  assert.doesNotMatch(dependencies[1], /<type>|<classifier>/);
+  const api = apiDependency(pom);
+  assert.match(api, /<groupId>\$\{seed4j\.group-id\}<\/groupId>/);
+  assert.match(api, /<version>\$\{seed4j-api\.version\}<\/version>/);
+  assert.doesNotMatch(api, /<scope>|<type>|<classifier>/);
   assert.match(dependencies[2], /<artifactId>seed4j-test<\/artifactId>/);
   assert.match(dependencies[2], /<version>\$\{seed4j\.version\}<\/version>/);
   assert.match(dependencies[2], /<scope>test<\/scope>/);
@@ -214,6 +219,32 @@ for (const channel of ['stable', 'experimental']) {
         assert.throws(() => validateDistributionBuild({ metadata, pom: invalidPom }), new RegExp(`${role} dependency.*groupId`, 'i'));
       });
     }
+  }
+
+  for (const scope of ['', 'compile', 'runtime', 'provided']) {
+    test(`${channel} core modules rejects scope '${scope}'`, () => {
+      assert.equal(validateDistributionBuild({ metadata, pom }).channel, channel);
+      const invalidPom = changeDependency(pom, 1, dependency =>
+        dependency.replace('<scope>test</scope>', scope ? `<scope>${scope}</scope>` : ''),
+      );
+
+      assert.throws(() => validateDistributionBuild({ metadata, pom: invalidPom }), /core modules dependency.*scope/i);
+    });
+  }
+
+  for (const [label, change, field] of [
+    ['missing', () => '', 'exactly once'],
+    ['duplicate', dependency => dependency.repeat(2), 'exactly once'],
+    ['engine version', dependency => dependency.replace('${seed4j-api.version}', '${seed4j.version}'), 'version'],
+    ['literal groupId', dependency => dependency.replace('${seed4j.group-id}', distributionIdentity(pom).groupId), 'groupId'],
+    ['test scope', dependency => dependency.replace('</version>', '</version><scope>test</scope>'), 'scope'],
+  ]) {
+    test(`${channel} api rejects ${label}`, () => {
+      assert.equal(validateDistributionBuild({ metadata, pom }).channel, channel);
+      const invalidPom = pom.replace(apiDependency(pom), change(apiDependency(pom)));
+
+      assert.throws(() => validateDistributionBuild({ metadata, pom: invalidPom }), new RegExp(`api dependency.*${field}`, 'i'));
+    });
   }
 
   for (const scope of ['', 'compile', 'runtime', 'provided']) {
@@ -390,6 +421,13 @@ function seed4jDependencies(pom) {
   return [...directDependencies.matchAll(/<dependency>[\s\S]*?<\/dependency>/g)]
     .map(match => match[0])
     .filter(dependency => /<artifactId>(?:\$\{seed4j\.artifact-id\}|seed4j-core-modules|seed4j-test)<\/artifactId>/.test(dependency));
+}
+
+function apiDependency(pom) {
+  const directDependencies = pom.slice(pom.indexOf('</dependencyManagement>')).match(/<dependencies>([\s\S]*?)<\/dependencies>/)[1];
+  return [...directDependencies.matchAll(/<dependency>[\s\S]*?<\/dependency>/g)]
+    .map(match => match[0])
+    .find(dependency => /<artifactId>seed4j-api<\/artifactId>/.test(dependency));
 }
 
 function changeDependency(pom, index, change) {

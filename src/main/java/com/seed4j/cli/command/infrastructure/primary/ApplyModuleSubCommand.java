@@ -1,13 +1,12 @@
 package com.seed4j.cli.command.infrastructure.primary;
 
-import com.seed4j.history.infrastructure.primary.JavaProjectHistories;
-import com.seed4j.history.infrastructure.primary.ProjectHistorySummary;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
-import com.seed4j.module.domain.Seed4JModuleToApply;
-import com.seed4j.module.domain.properties.Seed4JModuleProperties;
-import com.seed4j.module.domain.properties.Seed4JPropertyKey;
-import com.seed4j.module.domain.resource.Seed4JModulePropertyDefinition;
-import com.seed4j.module.domain.resource.Seed4JModuleResource;
+import com.seed4j.api.properties.Seed4JModuleProperties;
+import com.seed4j.api.properties.Seed4JPropertyKey;
+import com.seed4j.api.resource.Seed4JModulePropertyDefinition;
+import com.seed4j.api.resource.Seed4JModuleResource;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
+import com.seed4j.engine.Seed4JModuleToApply;
+import com.seed4j.engine.history.ProjectHistorySummary;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,15 +23,13 @@ class ApplyModuleSubCommand implements Callable<Integer> {
   private static final String PROJECT_PATH_OPTION = ApplyModuleCommandSpecFactory.PROJECT_PATH_OPTION;
   private static final String COMMIT_OPTION = ApplyModuleCommandSpecFactory.COMMIT_OPTION;
   private static final String PLAN_OPTION = ApplyModuleCommandSpecFactory.PLAN_OPTION;
-  private final Seed4JModulesApplicationService modules;
+  private final LazySeed4JEngine engine;
   private final Seed4JModuleResource module;
   private final CommandSpec commandSpec;
-  private final JavaProjectHistories projects;
 
-  public ApplyModuleSubCommand(Seed4JModulesApplicationService modules, Seed4JModuleResource module, JavaProjectHistories projects) {
-    this.modules = modules;
+  public ApplyModuleSubCommand(LazySeed4JEngine engine, Seed4JModuleResource module) {
+    this.engine = engine;
     this.module = module;
-    this.projects = projects;
     this.commandSpec = new ApplyModuleCommandSpecFactory().create(this, module);
   }
 
@@ -47,7 +44,7 @@ class ApplyModuleSubCommand implements Callable<Integer> {
   @Override
   public Integer call() {
     String projectPath = projectPath();
-    ProjectHistorySummary history = projects.get(projectPath);
+    ProjectHistorySummary history = engine.engine().history(projectPath);
     return executionMode() == ApplyModuleExecutionMode.PLAN ? plan(projectPath, history) : apply(projectPath, history);
   }
 
@@ -62,7 +59,7 @@ class ApplyModuleSubCommand implements Callable<Integer> {
   }
 
   private ApplyModuleDependencyPlan dependencyPlan(ProjectHistorySummary history) {
-    return new ApplyModuleDependencyPlanner().plan(module, modules, history);
+    return new ApplyModuleDependencyPlanner().plan(module, engine.engine(), history);
   }
 
   private Integer apply(String projectPath, ProjectHistorySummary history) {
@@ -85,7 +82,7 @@ class ApplyModuleSubCommand implements Callable<Integer> {
 
   private void applyModule(String projectPath, Map<String, Object> parameters) {
     Seed4JModuleProperties properties = new Seed4JModuleProperties(projectPath, commitEnabled(), parameters);
-    modules.apply(new Seed4JModuleToApply(module.slug(), properties));
+    engine.engine().apply(new Seed4JModuleToApply(module.slug(), properties));
   }
 
   private ApplyModuleExecutionMode executionMode() {

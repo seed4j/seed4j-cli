@@ -25,6 +25,17 @@
       "datasourceTemplate": "maven",
       "depNameTemplate": "com.seed4j:seed4j-engine",
       "versioningTemplate": "maven"
+    },
+    {
+      "customType": "regex",
+      "description": "Update the stable Maven-owned seed4j-api version",
+      "managerFilePatterns": ["/^pom\\.xml$/"],
+      "matchStrings": [
+        "<!-- renovate: datasource=maven depName=com\\.seed4j:seed4j-api -->[\\s\\S]*?<seed4j-api\\.version>(?<currentValue>[^<]+)</seed4j-api\\.version>"
+      ],
+      "datasourceTemplate": "maven",
+      "depNameTemplate": "com.seed4j:seed4j-api",
+      "versioningTemplate": "maven"
     }
   ],
   "packageRules": [

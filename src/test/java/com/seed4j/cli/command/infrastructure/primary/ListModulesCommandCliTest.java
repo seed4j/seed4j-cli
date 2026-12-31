@@ -4,8 +4,7 @@ import static com.seed4j.cli.command.infrastructure.primary.CliFixture.commandLi
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.seed4j.cli.IntegrationTest;
-import com.seed4j.history.infrastructure.primary.JavaProjectHistories;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,16 +16,13 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 class ListModulesCommandCliTest {
 
   @Autowired
-  private JavaProjectHistories projects;
-
-  @Autowired
-  private Seed4JModulesApplicationService modules;
+  private LazySeed4JEngine modules;
 
   @Test
   void shouldRenderTypedDependenciesWhenModuleHasDependencies(CapturedOutput output) {
     String[] args = { "list" };
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isZero();
     assertThat(output).containsPattern("(?m)^\\s{2}\\S+\\s{2,}(?:module|feature):\\S+.*\\s{2,}.+$");
@@ -36,7 +32,7 @@ class ListModulesCommandCliTest {
   void shouldShowDependenciesColumnWithFallbackForListOutput(CapturedOutput output) {
     String[] args = { "list" };
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isZero();
     assertThat(output)
@@ -48,7 +44,7 @@ class ListModulesCommandCliTest {
   void shouldListModules(CapturedOutput output) {
     String[] args = { "list" };
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isZero();
     assertThat(output)

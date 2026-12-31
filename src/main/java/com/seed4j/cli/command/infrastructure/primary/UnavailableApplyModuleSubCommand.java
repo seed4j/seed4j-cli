@@ -1,7 +1,7 @@
 package com.seed4j.cli.command.infrastructure.primary;
 
+import com.seed4j.api.resource.Seed4JModuleResource;
 import com.seed4j.cli.command.domain.distribution.ReleaseChannel;
-import com.seed4j.module.domain.resource.Seed4JModuleResource;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.ExitCode;
 import picocli.CommandLine.Model.CommandSpec;

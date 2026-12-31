@@ -1,15 +1,15 @@
 package com.seed4j.cli.command.infrastructure.primary;
 
+import com.seed4j.api.nodejs.NodePackageManager;
+import com.seed4j.api.properties.Seed4JPropertyDescription;
+import com.seed4j.api.properties.Seed4JPropertyKey;
+import com.seed4j.api.properties.Seed4JPropertyType;
+import com.seed4j.api.properties.SpringConfigurationFormat;
+import com.seed4j.api.resource.Seed4JModulePropertyDefinition;
 import com.seed4j.cli.command.domain.moduleset.ModuleSetPropertyDefinition;
 import com.seed4j.cli.command.domain.moduleset.ModuleSetPropertyDescription;
 import com.seed4j.cli.command.domain.moduleset.ModuleSetPropertyType;
 import com.seed4j.cli.shared.generation.domain.ExcludeFromGeneratedCodeCoverage;
-import com.seed4j.module.domain.nodejs.NodePackageManager;
-import com.seed4j.module.domain.properties.Seed4JPropertyDescription;
-import com.seed4j.module.domain.properties.Seed4JPropertyKey;
-import com.seed4j.module.domain.properties.Seed4JPropertyType;
-import com.seed4j.module.domain.properties.SpringConfigurationFormat;
-import com.seed4j.module.domain.resource.Seed4JModulePropertyDefinition;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;

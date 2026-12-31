@@ -4,3 +4,6 @@ spring:
 project:
   version: '@project.version@'
   seed4j-version: '@seed4j.version@'
+seed4j:
+  sources:
+    - coordinate: 'com.seed4j:seed4j-core-modules:@seed4j.version@'

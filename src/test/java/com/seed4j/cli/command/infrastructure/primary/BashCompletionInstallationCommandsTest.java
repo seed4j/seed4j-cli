@@ -9,8 +9,7 @@ import com.seed4j.cli.command.domain.BashCompletionInstallationException;
 import com.seed4j.cli.command.domain.BashCompletionInstallationPath;
 import com.seed4j.cli.command.domain.BashCompletionInstallationResult;
 import com.seed4j.cli.command.domain.BashCompletionScript;
-import com.seed4j.history.infrastructure.primary.JavaProjectHistories;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
 import java.io.IOException;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
@@ -25,17 +24,14 @@ import picocli.CommandLine.ExitCode;
 class BashCompletionInstallationCommandsTest {
 
   @Autowired
-  private JavaProjectHistories projects;
-
-  @Autowired
-  private Seed4JModulesApplicationService modules;
+  private LazySeed4JEngine modules;
 
   @Test
   void shouldInstallBashCompletionScriptAndPrintSourceInstruction(CapturedOutput output) {
     BashCompletionInstallerStub installer = new BashCompletionInstallerStub();
     BashCompletionInstallApplicationService installApplicationService = new BashCompletionInstallApplicationService(installer);
 
-    int exitCode = commandLine(modules, projects, installApplicationService).execute("completion", "bash", "--install");
+    int exitCode = commandLine(modules, installApplicationService).execute("completion", "bash", "--install");
 
     assertThat(exitCode).isZero();
     assertThat(installer.installedScript().content()).contains("_seed4j_completion()").contains("complete -F _seed4j_completion seed4j");
@@ -49,12 +45,7 @@ class BashCompletionInstallationCommandsTest {
     BashCompletionInstallerStub installer = new BashCompletionInstallerStub();
     BashCompletionInstallApplicationService installApplicationService = new BashCompletionInstallApplicationService(installer);
 
-    int exitCode = commandLine(modules, projects, installApplicationService).execute(
-      "completion",
-      "bash",
-      "--install",
-      "--no-complete-values"
-    );
+    int exitCode = commandLine(modules, installApplicationService).execute("completion", "bash", "--install", "--no-complete-values");
 
     assertThat(exitCode).isZero();
     assertThat(installer.installedScript().content()).contains("_seed4j_completion()").doesNotContain("Seed4J Sample Application");
@@ -65,7 +56,7 @@ class BashCompletionInstallationCommandsTest {
     BashCompletionInstallerStub installer = new BashCompletionInstallerStub();
     BashCompletionInstallApplicationService installApplicationService = new BashCompletionInstallApplicationService(installer);
 
-    int exitCode = commandLine(modules, projects, installApplicationService).execute("completion", "bash", "--install");
+    int exitCode = commandLine(modules, installApplicationService).execute("completion", "bash", "--install");
 
     assertThat(exitCode).isZero();
     assertThat(installer.installedScript().content()).contains("Seed4J Sample Application");
@@ -77,7 +68,7 @@ class BashCompletionInstallationCommandsTest {
     installer.failInstallation();
     BashCompletionInstallApplicationService installApplicationService = new BashCompletionInstallApplicationService(installer);
 
-    int exitCode = commandLine(modules, projects, installApplicationService).execute("completion", "bash", "--install");
+    int exitCode = commandLine(modules, installApplicationService).execute("completion", "bash", "--install");
 
     assertThat(exitCode).isEqualTo(ExitCode.SOFTWARE);
     assertThat(output.getErr()).contains("Could not install Bash completion script.");

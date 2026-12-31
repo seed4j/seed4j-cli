@@ -5,8 +5,7 @@ import static com.seed4j.cli.command.infrastructure.primary.CliFixture.experimen
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.seed4j.cli.IntegrationTest;
-import com.seed4j.history.infrastructure.primary.JavaProjectHistories;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,10 +18,7 @@ import picocli.CommandLine;
 class CompletionCommandTest {
 
   @Autowired
-  private JavaProjectHistories projects;
-
-  @Autowired
-  private Seed4JModulesApplicationService modules;
+  private LazySeed4JEngine modules;
 
   @Autowired
   private Seed4JCommandsFactory commandsFactory;
@@ -31,7 +27,7 @@ class CompletionCommandTest {
   void shouldPrintBashCompletionScript(CapturedOutput output) {
     String[] args = { "completion", "bash" };
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isZero();
     assertThat(output)
@@ -57,17 +53,17 @@ class CompletionCommandTest {
   void shouldOmitUnavailableModuleFromExperimentalCompletion(CapturedOutput output) {
     String[] args = { "completion", "bash", "--no-complete-values" };
 
-    int exitCode = experimentalCommandLine(modules, projects).execute(args);
+    int exitCode = experimentalCommandLine(modules).execute(args);
 
     assertThat(exitCode).isZero();
-    assertThat(output).contains("apply").contains("spring-boot").doesNotContain("seed4j-extension");
+    assertThat(output).contains("apply").contains("spring-boot").doesNotContainPattern("seed4j-extension(?!-)");
   }
 
   @Test
   void shouldPrintBashCompletionScriptWithModuleDefaultValueCandidates(CapturedOutput output) {
     String[] args = { "completion", "bash" };
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isZero();
     assertThat(output)
@@ -82,7 +78,7 @@ class CompletionCommandTest {
   void shouldPrintBashCompletionScriptWithKnownModuleValueCandidates(CapturedOutput output) {
     String[] args = { "completion", "bash" };
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isZero();
     assertThat(output)
@@ -95,7 +91,7 @@ class CompletionCommandTest {
   void shouldPrintBashCompletionScriptWithoutValueCandidatesWhenDisabled(CapturedOutput output) {
     String[] args = { "completion", "bash", "--no-complete-values" };
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isZero();
     assertThat(output).contains("_seed4j_completion()").doesNotContain("Seed4J Sample Application");
@@ -117,7 +113,7 @@ class CompletionCommandTest {
   void shouldRejectRemovedCompleteValuesOption(CapturedOutput output) {
     String[] args = { "completion", "bash", "--complete-values=false" };
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isEqualTo(2);
     assertThat(output).contains("Unknown option: '--complete-values=false'");
@@ -127,7 +123,7 @@ class CompletionCommandTest {
   void shouldShowBashCompletionOptionsInHelp(CapturedOutput output) {
     String[] args = { "completion", "bash", "--help" };
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isZero();
     assertThat(output)

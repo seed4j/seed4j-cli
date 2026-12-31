@@ -1,5 +1,6 @@
 package com.seed4j.cli.command.infrastructure.secondary;
 
+import static com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngineFixture.lazyEngine;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -14,8 +15,9 @@ import com.seed4j.cli.command.domain.moduleset.ModuleSetProjectPath;
 import com.seed4j.cli.command.domain.moduleset.ModuleSetPropertyKey;
 import com.seed4j.cli.command.domain.moduleset.ModuleSetSlug;
 import com.seed4j.cli.command.domain.moduleset.ModuleSetStringParameterValue;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
-import com.seed4j.module.domain.Seed4JModuleToApply;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
+import com.seed4j.engine.Seed4JEngine;
+import com.seed4j.engine.Seed4JModuleToApply;
 import java.nio.file.Path;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -26,7 +28,8 @@ class Seed4JModuleSetModuleApplierTest {
 
   @Test
   void shouldConvertApplicationExactlyToIndividualSeed4JRequest() {
-    Seed4JModulesApplicationService modules = mock(Seed4JModulesApplicationService.class);
+    Seed4JEngine seed4JEngine = mock(Seed4JEngine.class);
+    LazySeed4JEngine modules = lazyEngine(seed4JEngine);
     Seed4JModuleSetModuleApplier applier = new Seed4JModuleSetModuleApplier(modules);
     Path projectPath = Path.of("target", "project");
     ModuleSetModuleApplication application = new ModuleSetModuleApplication(
@@ -48,7 +51,7 @@ class Seed4JModuleSetModuleApplierTest {
     applier.apply(application);
 
     ArgumentCaptor<Seed4JModuleToApply> request = ArgumentCaptor.forClass(Seed4JModuleToApply.class);
-    verify(modules).apply(request.capture());
+    verify(seed4JEngine).apply(request.capture());
     assertThat(request.getValue().slug().get()).isEqualTo("sample-module");
     assertThat(request.getValue().properties().projectFolder().get()).isEqualTo(projectPath.toString());
     assertThat(request.getValue().properties().commitNeeded()).isFalse();

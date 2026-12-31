@@ -8,7 +8,7 @@ import com.seed4j.cli.bootstrap.domain.Seed4JCliArguments;
 import com.seed4j.cli.bootstrap.domain.Seed4JCliHome;
 import com.seed4j.cli.bootstrap.infrastructure.secondary.SpringBootLocalCliRunner;
 import com.seed4j.cli.command.infrastructure.secondary.AgentSkillInstallationFailures.FailPublication;
-import com.seed4j.module.infrastructure.secondary.git.GitTestUtil;
+import com.seed4j.test.GitTestUtil;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -41,8 +41,11 @@ class AgentSkillInstallationCliIT {
 
   @ParameterizedTest
   @MethodSource("installationDestinations")
-  void shouldInstallOnlyAtTheSelectedDestination(String relativeDestination, List<String> options, @TempDir Path temporaryDirectory)
-    throws Exception {
+  void shouldInstallOnlyAtTheSelectedDestination(
+    String relativeDestination,
+    List<String> options,
+    @TempDir Path temporaryDirectory
+  ) throws Exception {
     Files.createDirectory(temporaryDirectory.resolve("project"));
     Files.createDirectory(temporaryDirectory.resolve("home"));
     Path destination = temporaryDirectory.resolve(relativeDestination).toAbsolutePath().normalize();
@@ -231,13 +234,17 @@ class AgentSkillInstallationCliIT {
   }
 
   private static CliRunResult runSkillInstall(Path temporaryDirectory, Class<?> launcher, List<String> options)
-    throws IOException, InterruptedException {
+    throws IOException, InterruptedException
+  {
     Path stdout = temporaryDirectory.resolve("stdout");
     Path stderr = temporaryDirectory.resolve("stderr");
     List<String> command = new ArrayList<>(List.of(javaExecutable().toString(), "-Duser.home=" + temporaryDirectory.resolve("home")));
     command.addAll(List.of("-cp", System.getProperty("java.class.path"), launcher.getName(), "skill", "install"));
     command.addAll(options);
-    Process process = new ProcessBuilder(command)
+    ProcessBuilder builder = new ProcessBuilder(command);
+    builder.environment().putAll(localSourcesResolution(temporaryDirectory));
+    builder.environment().put("LOGGING_LEVEL_ROOT", "ERROR");
+    Process process = builder
       .directory(temporaryDirectory.resolve("project").toFile())
       .redirectOutput(stdout.toFile())
       .redirectError(stderr.toFile())
@@ -263,4 +270,15 @@ class AgentSkillInstallationCliIT {
   }
 
   private record CliRunResult(int exitCode, String stdout, String stderr) {}
+
+  private static Map<String, String> localSourcesResolution(Path cacheParent) {
+    return Map.of(
+      "SEED4J_SOURCESRESOLUTION_OFFLINE",
+      "true",
+      "SEED4J_SOURCESRESOLUTION_LOCALREPOSITORY",
+      Path.of(System.getProperty("user.home"), ".m2", "repository").toString(),
+      "SEED4J_SOURCESRESOLUTION_CACHEFOLDER",
+      cacheParent.resolve("seed4j-cache").toString()
+    );
+  }
 }
