@@ -29,9 +29,5 @@ final class PreSpringBootstrapTestSupport {
     return userHome.resolve(".config/seed4j-cli/config.yml");
   }
 
-  static Path javaExecutablePath() {
-    return Path.of(System.getProperty("java.home"), "bin", "java");
-  }
-
   record CliLaunchResult(int exitCode, String output) {}
 }

@@ -6,10 +6,7 @@ import static com.seed4j.cli.bootstrap.infrastructure.primary.PreSpringBootstrap
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.seed4j.cli.UnitTest;
-import com.seed4j.cli.bootstrap.domain.ChildRuntimeLaunchRequest;
-import com.seed4j.cli.bootstrap.domain.Seed4JCliArguments;
-import com.seed4j.cli.bootstrap.domain.Seed4JCliExecutablePath;
-import com.seed4j.cli.bootstrap.infrastructure.primary.PrimaryBootstrapFixture.BootstrapLaunch;
+import com.seed4j.cli.bootstrap.infrastructure.primary.PreSpringBootstrapTestSupport.CliLaunchResult;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,31 +29,26 @@ class PreSpringBootstrapPrimaryTest {
   class RuntimeDispatch {
 
     @Test
-    void shouldLaunchTheStandardChildRuntimeWithArguments() throws IOException {
-      Path userHome = Files.createTempDirectory("seed4j-cli-standard-child-primary-");
-      PrimaryBootstrapFixture fixture = PrimaryBootstrapFixture.packaged(userHome);
-      ChildRuntimeLaunchRequest expectedRequest = new ChildRuntimeLaunchRequest(
-        new Seed4JCliExecutablePath(fixture.executablePath()),
-        new Seed4JCliArguments(new String[] { "--version" })
-      );
+    void shouldRunTheCliInTheCurrentProcessWithArguments() throws IOException {
+      Path userHome = Files.createTempDirectory("seed4j-cli-standard-primary-");
+      PrimaryBootstrapFixture fixture = new PrimaryBootstrapFixture(userHome);
 
-      BootstrapLaunch launch = fixture.launch("--version");
+      CliLaunchResult launch = fixture.launch("--version");
 
-      assertThat(launch.result().exitCode()).isZero();
-      assertThat(launch.childRuntimeRequest()).isEqualTo(expectedRequest);
-      assertThat(fixture.localRunArguments()).isEmpty();
+      assertThat(launch.exitCode()).isZero();
+      assertThat(launch.output()).isEmpty();
+      assertThat(fixture.localRunArguments()).containsExactly("--version");
     }
 
     @Test
-    void shouldPropagateChildRuntimeExitCode() throws IOException {
-      Path userHome = Files.createTempDirectory("seed4j-cli-child-exit-code-primary-");
-      PrimaryBootstrapFixture fixture = PrimaryBootstrapFixture.packaged(userHome);
-      int expectedExitCode = 37;
-      fixture.childRuntimeReturns(expectedExitCode);
+    void shouldGiveTheExitCodeOfTheCli() throws IOException {
+      Path userHome = Files.createTempDirectory("seed4j-cli-exit-code-primary-");
+      PrimaryBootstrapFixture fixture = new PrimaryBootstrapFixture(userHome);
+      fixture.localRunReturns(37);
 
-      BootstrapLaunch launch = fixture.launch("--version");
+      CliLaunchResult launch = fixture.launch("--version");
 
-      assertThat(launch.result().exitCode()).isEqualTo(expectedExitCode);
+      assertThat(launch.exitCode()).isEqualTo(37);
     }
 
     @Test
@@ -71,43 +63,15 @@ class PreSpringBootstrapPrimaryTest {
       }
       String originalConfig = Files.readString(config);
       byte[] originalJar = Files.readAllBytes(installedJar);
-      PrimaryBootstrapFixture fixture = PrimaryBootstrapFixture.packaged(userHome);
+      PrimaryBootstrapFixture fixture = new PrimaryBootstrapFixture(userHome);
 
-      BootstrapLaunch launch = fixture.launch("--version");
+      CliLaunchResult launch = fixture.launch("--version");
 
-      assertThat(launch.result().exitCode()).isEqualTo(1);
-      assertThat(launch.result().output()).contains("seed4j.runtime.mode: standard", "~/.config/seed4j-cli/config.yml");
+      assertThat(launch.exitCode()).isEqualTo(1);
+      assertThat(launch.output()).contains("seed4j.runtime.mode: standard", "~/.config/seed4j-cli/config.yml");
       assertThat(fixture.localRunArguments()).isEmpty();
-      assertThat(launch.childRuntimeRequest()).isNull();
       assertThat(Files.readString(config)).isEqualTo(originalConfig);
       assertThat(Files.readAllBytes(installedJar)).isEqualTo(originalJar);
-    }
-
-    @Test
-    void shouldRunStandardModeLocallyOutsidePackagedJar() throws IOException {
-      Path userHome = Files.createTempDirectory("seed4j-cli-standard-local-primary-");
-      Path executableDirectory = Files.createTempDirectory("seed4j-cli-classes-primary-");
-      PrimaryBootstrapFixture fixture = PrimaryBootstrapFixture.unpackaged(userHome, executableDirectory);
-
-      BootstrapLaunch launch = fixture.launch("--version");
-
-      assertThat(launch.result().exitCode()).isEqualTo(12);
-      assertThat(launch.result().output()).contains("not running from a packaged CLI JAR");
-      assertThat(fixture.localRunArguments()).containsExactly("--version");
-      assertThat(fixture.childLaunchRequest()).isNull();
-    }
-
-    @Test
-    void shouldRunLocallyWhenAlreadyExecutingAsAChildRuntime() throws IOException {
-      Path userHome = Files.createTempDirectory("seed4j-cli-child-mode-primary-");
-      Path executableJar = Files.createTempFile("seed4j-cli-", ".jar");
-      PrimaryBootstrapFixture fixture = PrimaryBootstrapFixture.child(userHome, executableJar);
-
-      BootstrapLaunch launch = fixture.launch("--version");
-
-      assertThat(launch.result().exitCode()).isEqualTo(12);
-      assertThat(fixture.localRunArguments()).containsExactly("--version");
-      assertThat(fixture.childLaunchRequest()).isNull();
     }
   }
 
@@ -125,30 +89,25 @@ class PreSpringBootstrapPrimaryTest {
             mode: extension
         """
       );
-      PrimaryBootstrapFixture fixture = PrimaryBootstrapFixture.packaged(userHome);
+      PrimaryBootstrapFixture fixture = new PrimaryBootstrapFixture(userHome);
 
-      BootstrapLaunch launch = fixture.launch("--version");
-      ChildRuntimeLaunchRequest childLaunchRequest = launch.childRuntimeRequest();
+      CliLaunchResult launch = fixture.launch("--version");
 
-      assertThat(launch.result().exitCode()).isZero();
-      assertThat(childLaunchRequest).isNotNull();
-      assertThat(fixture.localRunArguments()).isEmpty();
+      assertThat(launch.exitCode()).isZero();
+      assertThat(fixture.localRunArguments()).containsExactly("--version");
     }
 
     @ParameterizedTest(name = "[{index}] {0}")
     @MethodSource("standardMode")
-    void shouldLaunchTheStandardChildRuntimeWhenConfigDoesNotSelectExtensionMode(String scenarioName, String configContent)
-      throws IOException {
+    void shouldRunTheCliWhenConfigDoesNotSelectExtensionMode(String scenarioName, String configContent) throws IOException {
       Path userHome = Files.createTempDirectory("seed4j-cli-standard-config-primary-");
       writeRuntimeConfiguration(userHome, configContent);
-      PrimaryBootstrapFixture fixture = PrimaryBootstrapFixture.packaged(userHome);
+      PrimaryBootstrapFixture fixture = new PrimaryBootstrapFixture(userHome);
 
-      BootstrapLaunch launch = fixture.launch("--version");
-      ChildRuntimeLaunchRequest childLaunchRequest = launch.childRuntimeRequest();
+      CliLaunchResult launch = fixture.launch("--version");
 
-      assertThat(launch.result().exitCode()).isZero();
-      assertThat(childLaunchRequest).isNotNull();
-      assertThat(fixture.localRunArguments()).isEmpty();
+      assertThat(launch.exitCode()).isZero();
+      assertThat(fixture.localRunArguments()).containsExactly("--version");
     }
 
     static Stream<Arguments> standardMode() {
@@ -202,13 +161,12 @@ class PreSpringBootstrapPrimaryTest {
     void shouldExplainUnsupportedRuntimeModeBeforeLaunchingAnything(String configuredMode, String expectedMessage) throws IOException {
       Path userHome = Files.createTempDirectory("seed4j-cli-unsupported-mode-primary-");
       writeRuntimeConfiguration(userHome, "seed4j:\n  runtime:\n    mode: " + configuredMode + "\n");
-      PrimaryBootstrapFixture fixture = PrimaryBootstrapFixture.packaged(userHome);
+      PrimaryBootstrapFixture fixture = new PrimaryBootstrapFixture(userHome);
 
-      BootstrapLaunch launch = fixture.launch("--version");
+      CliLaunchResult launch = fixture.launch("--version");
 
-      assertThat(launch.result().exitCode()).isEqualTo(1);
-      assertThat(launch.result().output()).contains(expectedMessage);
-      assertThat(fixture.childLaunchRequest()).isNull();
+      assertThat(launch.exitCode()).isEqualTo(1);
+      assertThat(launch.output()).contains(expectedMessage);
       assertThat(fixture.localRunArguments()).isEmpty();
     }
 
@@ -231,16 +189,15 @@ class PreSpringBootstrapPrimaryTest {
 
     @ParameterizedTest(name = "[{index}] {0}")
     @MethodSource("invalid")
-    void shouldFailBeforeChildRuntimeWhenRuntimeConfigurationIsInvalid(String scenarioName, String configContent) throws IOException {
+    void shouldFailBeforeRunningTheCliWhenRuntimeConfigurationIsInvalid(String scenarioName, String configContent) throws IOException {
       Path userHome = Files.createTempDirectory("seed4j-cli-invalid-config-primary-");
       writeRuntimeConfiguration(userHome, configContent);
-      PrimaryBootstrapFixture fixture = PrimaryBootstrapFixture.packaged(userHome);
+      PrimaryBootstrapFixture fixture = new PrimaryBootstrapFixture(userHome);
 
-      BootstrapLaunch launch = fixture.launch("--version");
+      CliLaunchResult launch = fixture.launch("--version");
 
-      assertThat(launch.result().exitCode()).isNotZero();
-      assertThat(launch.result().output()).isNotBlank();
-      assertThat(fixture.childLaunchRequest()).isNull();
+      assertThat(launch.exitCode()).isNotZero();
+      assertThat(launch.output()).isNotBlank();
       assertThat(fixture.localRunArguments()).isEmpty();
     }
 
@@ -288,16 +245,15 @@ class PreSpringBootstrapPrimaryTest {
     }
 
     @Test
-    void shouldFailBeforeChildRuntimeWhenRuntimeConfigurationCannotBeRead() throws IOException {
+    void shouldFailBeforeRunningTheCliWhenRuntimeConfigurationCannotBeRead() throws IOException {
       Path userHome = Files.createTempDirectory("seed4j-cli-unreadable-config-primary-");
       Files.createDirectories(runtimeConfigurationPath(userHome));
-      PrimaryBootstrapFixture fixture = PrimaryBootstrapFixture.packaged(userHome);
+      PrimaryBootstrapFixture fixture = new PrimaryBootstrapFixture(userHome);
 
-      BootstrapLaunch launch = fixture.launch("--version");
+      CliLaunchResult launch = fixture.launch("--version");
 
-      assertThat(launch.result().exitCode()).isNotZero();
-      assertThat(launch.result().output()).isNotBlank();
-      assertThat(fixture.childLaunchRequest()).isNull();
+      assertThat(launch.exitCode()).isNotZero();
+      assertThat(launch.output()).isNotBlank();
       assertThat(fixture.localRunArguments()).isEmpty();
     }
   }
