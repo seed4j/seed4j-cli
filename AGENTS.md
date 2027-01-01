@@ -57,7 +57,7 @@ Name domain interfaces that represent ports by business capability, such as `Run
 
 ### Types and representation of concepts
 
-Avoid raw boolean parameters when they select a business behavior, mode, status, or strategy. Model that choice with a dedicated type, usually a small enum with named states and a predicate method, following patterns such as `BootstrapDebugMode`, `RuntimeProcessMode`, or `RuntimeExtensionReplacementStatus`. Use private records for implementation-local progress or context types, and promote them only when they represent real domain concepts.
+Avoid raw boolean parameters when they select a business behavior, mode, status, or strategy. Model that choice with a dedicated type, usually a small enum with named states and a predicate method, following patterns such as `RuntimeModeSupport` or `ModuleSetCommitMode`. Use private records for implementation-local progress or context types, and promote them only when they represent real domain concepts.
 
 ### Helpers and immutable flow
 

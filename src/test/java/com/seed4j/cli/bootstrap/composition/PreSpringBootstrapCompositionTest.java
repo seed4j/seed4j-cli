@@ -4,10 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.seed4j.cli.ComponentTest;
 import com.seed4j.cli.SystemOutputCaptor;
-import com.seed4j.cli.bootstrap.domain.JavaExecutablePath;
-import com.seed4j.cli.bootstrap.domain.PreSpringRuntimeEnvironment;
-import com.seed4j.cli.bootstrap.domain.RuntimeProcessMode;
-import com.seed4j.cli.bootstrap.domain.Seed4JCliExecutablePath;
 import com.seed4j.cli.bootstrap.domain.Seed4JCliHome;
 import com.seed4j.cli.bootstrap.infrastructure.primary.PreSpringBootstrapRunner;
 import java.io.IOException;
@@ -22,27 +18,16 @@ class PreSpringBootstrapCompositionTest {
   @TempDir
   private Path userHome;
 
-  @TempDir
-  private Path executablePath;
-
   @Test
-  void shouldRunStandardRuntimeLocallyWhenExecutableIsNotPackaged() throws IOException {
+  void shouldRunTheCliInTheCurrentProcess() throws IOException {
     createStandardRuntimeConfiguration();
-    PreSpringRuntimeEnvironment runtimeEnvironment = new PreSpringRuntimeEnvironment(
-      new Seed4JCliHome(userHome),
-      new Seed4JCliExecutablePath(executablePath),
-      RuntimeProcessMode.PARENT,
-      new JavaExecutablePath(Path.of("unused-java"))
-    );
-    PreSpringBootstrapRunner runner = PreSpringBootstrapConfiguration.preSpringBootstrapRunner(runtimeEnvironment);
+    PreSpringBootstrapRunner runner = PreSpringBootstrapConfiguration.preSpringBootstrapRunner(new Seed4JCliHome(userHome));
 
     try (SystemOutputCaptor outputCaptor = new SystemOutputCaptor()) {
       int exitCode = runner.exitCodeFor(new String[] { "--version" });
 
       assertThat(exitCode).isZero();
-      assertThat(outputCaptor.getStandardError()).contains(
-        "Standard mode is not running from a packaged CLI JAR. Falling back to local execution."
-      );
+      assertThat(outputCaptor.getStandardError()).isEmpty();
       assertThat(outputCaptor.getStandardOutput())
         .contains("Seed4J CLI v")
         .contains("Seed4J version:")

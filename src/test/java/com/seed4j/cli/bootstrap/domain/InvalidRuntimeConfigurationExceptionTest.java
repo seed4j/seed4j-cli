@@ -28,21 +28,21 @@ class InvalidRuntimeConfigurationExceptionTest {
     IOException technicalCause = new IOException("   ");
 
     InvalidRuntimeConfigurationException technicalError = InvalidRuntimeConfigurationException.technicalError(
-      "Could not launch child process.",
+      "Could not read ~/.config/seed4j-cli/config.yml.",
       technicalCause
     );
 
-    assertThat(technicalError).hasMessage("Could not launch child process. Details: IOException").hasCause(technicalCause);
+    assertThat(technicalError).hasMessage("Could not read ~/.config/seed4j-cli/config.yml. Details: IOException").hasCause(technicalCause);
   }
 
   @Test
   void shouldKeepBaseMessageWhenCauseIsMissing() {
     InvalidRuntimeConfigurationException technicalError = InvalidRuntimeConfigurationException.technicalError(
-      "Could not resolve executable path.",
+      "Could not read ~/.config/seed4j-cli/config.yml.",
       null
     );
 
-    assertThat(technicalError).hasMessage("Could not resolve executable path.").hasNoCause();
+    assertThat(technicalError).hasMessage("Could not read ~/.config/seed4j-cli/config.yml.").hasNoCause();
   }
 
   @Test
@@ -50,10 +50,10 @@ class InvalidRuntimeConfigurationExceptionTest {
     RuntimeException technicalCause = new RuntimeException(" ") {};
 
     InvalidRuntimeConfigurationException technicalError = InvalidRuntimeConfigurationException.technicalError(
-      "Could not inspect runtime metadata.",
+      "Could not read ~/.config/seed4j-cli/config.yml.",
       technicalCause
     );
 
-    assertThat(technicalError).hasMessage("Could not inspect runtime metadata.").hasCause(technicalCause);
+    assertThat(technicalError).hasMessage("Could not read ~/.config/seed4j-cli/config.yml.").hasCause(technicalCause);
   }
 }

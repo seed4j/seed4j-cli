@@ -14,3 +14,9 @@ configuration, installed JAR, metadata and cache untouched.
 `extension disable` invocations exit with code `2`. The stable channel continues to offer the `seed4j-extension`
 generator. Adoption of custom extensions through Maven coordinates is tracked in
 [Seed4J #14926](https://github.com/seed4j/seed4j/issues/14926) and [Seed4J CLI #6](https://github.com/seed4j/seed4j-cli/issues/6).
+
+## Single JVM in the next release
+
+Each command now runs in a single JVM: the CLI no longer starts a second Java process, which saves about 0.2 s per
+command. JVM options given before `-jar`, such as `-Xmx` or `-Dhttps.proxyHost`, now apply to the CLI: the second
+process did not receive them.
