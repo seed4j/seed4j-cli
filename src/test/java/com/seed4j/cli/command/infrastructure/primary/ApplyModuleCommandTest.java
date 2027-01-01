@@ -7,10 +7,9 @@ import static com.seed4j.cli.command.infrastructure.primary.CliFixture.setupProj
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.seed4j.cli.IntegrationTest;
-import com.seed4j.history.infrastructure.primary.JavaProjectHistories;
-import com.seed4j.history.infrastructure.primary.ProjectHistorySummary;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
-import com.seed4j.module.infrastructure.secondary.git.GitTestUtil;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
+import com.seed4j.engine.history.ProjectHistorySummary;
+import com.seed4j.test.GitTestUtil;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -39,10 +38,7 @@ class ApplyModuleCommandTest {
   private static final String PACKAGE_NAME = "packageName";
 
   @Autowired
-  private JavaProjectHistories projects;
-
-  @Autowired
-  private Seed4JModulesApplicationService modules;
+  private LazySeed4JEngine modules;
 
   @Nested
   class CommandContract {
@@ -51,7 +47,7 @@ class ApplyModuleCommandTest {
     void shouldNotApplyWithoutModuleSlugSubcommand(CapturedOutput output) {
       String[] args = { "apply" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isEqualTo(2);
       assertThat(output).contains("Missing required subcommand").contains("init").contains("prettier");
@@ -61,7 +57,7 @@ class ApplyModuleCommandTest {
     void shouldEscapeCommandDescriptionInHelpCommand(CapturedOutput output) {
       String[] args = { "apply", "--help" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(output).doesNotContain(
@@ -73,7 +69,7 @@ class ApplyModuleCommandTest {
     void shouldDisplayModuleSlugsInHelpCommand(CapturedOutput output) {
       String[] args = { "apply", "--help" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(output)
@@ -95,7 +91,7 @@ class ApplyModuleCommandTest {
     void shouldDisplayModuleSlugsInAlphabeticalOrderInApplyHelpCommand(CapturedOutput output) {
       String[] args = { "apply", "--help" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(output.toString().indexOf("angular-core"))
@@ -107,17 +103,17 @@ class ApplyModuleCommandTest {
     void shouldHideUnavailableModuleFromExperimentalApplyHelp(CapturedOutput output) {
       String[] args = { "apply", "--help" };
 
-      int exitCode = experimentalCommandLine(modules, projects).execute(args);
+      int exitCode = experimentalCommandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
-      assertThat(output).contains("Commands:").contains("spring-boot").doesNotContain("seed4j-extension");
+      assertThat(output).contains("Commands:").contains("spring-boot").doesNotContainPattern("seed4j-extension(?!-)");
     }
 
     @Test
     void shouldRejectDirectUnavailableModuleBeforeCreatingOrInspectingProject(@TempDir Path temporaryDirectory) {
       Path projectPath = temporaryDirectory.resolve("project-that-must-not-be-created");
       StringWriter errorOutput = new StringWriter();
-      picocli.CommandLine commandLine = experimentalCommandLine(modules, projects);
+      picocli.CommandLine commandLine = experimentalCommandLine(modules);
       commandLine.setErr(new PrintWriter(errorOutput, true));
       String[] args = { "apply", "seed4j-extension", "--project-path", projectPath.toString() };
 
@@ -134,7 +130,7 @@ class ApplyModuleCommandTest {
     void shouldExplainCommitOptionInitializesGitAndNoCommitSkipsGit(CapturedOutput output) {
       String[] args = { "apply", "init", "--help" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(output)
@@ -163,11 +159,11 @@ class ApplyModuleCommandTest {
         "--plan",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(GitTestUtil.getCommits(projectPath)).isEmpty();
-      assertThat(projects.get(projectPath.toString()).modules()).isEmpty();
+      assertThat(modules.engine().history(projectPath.toString()).modules()).isEmpty();
       assertThat(output)
         .contains(
           """
@@ -208,7 +204,7 @@ class ApplyModuleCommandTest {
     void shouldPlanInitWithoutCreatingNonexistentProject(@TempDir Path temporaryDirectory, CapturedOutput output) {
       Path projectPath = temporaryDirectory.resolve("nonexistent-project");
 
-      int exitCode = commandLine(modules, projects).execute(
+      int exitCode = commandLine(modules).execute(
         "apply",
         "init",
         "--project-path",
@@ -260,12 +256,12 @@ class ApplyModuleCommandTest {
       Map<Path, String> filesBefore = projectFiles(projectPath);
       List<String> commitsBefore = GitTestUtil.getCommits(projectPath);
 
-      int exitCode = commandLine(modules, projects).execute(command, "init", "--project-path", projectPath.toString(), "--plan");
+      int exitCode = commandLine(modules).execute(command, "init", "--project-path", projectPath.toString(), "--plan");
 
       assertThat(exitCode).isZero();
       assertThat(projectFiles(projectPath)).isEqualTo(filesBefore);
       assertThat(GitTestUtil.getCommits(projectPath)).isEqualTo(commitsBefore);
-      assertThat(projects.get(projectPath.toString()).modules()).containsExactly("init", "init");
+      assertThat(modules.engine().history(projectPath.toString()).modules()).containsExactly("init", "init");
       assertThat(output)
         .contains("✓ indentSize: 4\n" + (command.equals("apply") ? "  " : "    ") + "Source: project history")
         .contains("✓ baseName: legacyApplication", "✓ projectName: Legacy application", "✓ nodePackageManager: npm")
@@ -290,18 +286,18 @@ class ApplyModuleCommandTest {
         "--node-package-manager",
         "npm",
       };
-      int applyExitCode = commandLine(modules, projects).execute(applyArgs);
+      int applyExitCode = commandLine(modules).execute(applyArgs);
       assertThat(applyExitCode).isZero();
-      ProjectHistorySummary historyBeforePlan = projects.get(projectPath.toString());
+      ProjectHistorySummary historyBeforePlan = modules.engine().history(projectPath.toString());
       Map<Path, String> filesBefore = projectFiles(projectPath);
       List<String> commitsBeforePlan = GitTestUtil.getCommits(projectPath);
       String[] planArgs = { "apply", "init", "--project-path", projectPath.toString(), "--base-name", "explicitOverride", "--plan" };
 
-      int exitCode = commandLine(modules, projects).execute(planArgs);
+      int exitCode = commandLine(modules).execute(planArgs);
 
       assertThat(exitCode).isZero();
-      assertThat(projects.get(projectPath.toString()).modules()).containsExactlyElementsOf(historyBeforePlan.modules());
-      assertThat(projects.get(projectPath.toString()).properties()).isEqualTo(historyBeforePlan.properties());
+      assertThat(modules.engine().history(projectPath.toString()).modules()).containsExactlyElementsOf(historyBeforePlan.modules());
+      assertThat(modules.engine().history(projectPath.toString()).properties()).isEqualTo(historyBeforePlan.properties());
       assertThat(projectFiles(projectPath)).isEqualTo(filesBefore);
       assertThat(GitTestUtil.getCommits(projectPath)).isEqualTo(commitsBeforePlan);
       assertThat(output)
@@ -344,18 +340,18 @@ class ApplyModuleCommandTest {
         "--node-package-manager",
         "npm",
       };
-      int applyExitCode = commandLine(modules, projects).execute(applyArgs);
+      int applyExitCode = commandLine(modules).execute(applyArgs);
       assertThat(applyExitCode).isZero();
-      ProjectHistorySummary historyBeforePlan = projects.get(projectPath.toString());
+      ProjectHistorySummary historyBeforePlan = modules.engine().history(projectPath.toString());
       Map<Path, String> filesBefore = projectFiles(projectPath);
       List<String> commitsBeforePlan = GitTestUtil.getCommits(projectPath);
       String[] planArgs = { "apply", "angular-core", "--project-path", projectPath.toString(), "--plan" };
 
-      int exitCode = commandLine(modules, projects).execute(planArgs);
+      int exitCode = commandLine(modules).execute(planArgs);
 
       assertThat(exitCode).isZero();
-      assertThat(projects.get(projectPath.toString()).modules()).containsExactlyElementsOf(historyBeforePlan.modules());
-      assertThat(projects.get(projectPath.toString()).properties()).isEqualTo(historyBeforePlan.properties());
+      assertThat(modules.engine().history(projectPath.toString()).modules()).containsExactlyElementsOf(historyBeforePlan.modules());
+      assertThat(modules.engine().history(projectPath.toString()).properties()).isEqualTo(historyBeforePlan.properties());
       assertThat(projectFiles(projectPath)).isEqualTo(filesBefore);
       assertThat(GitTestUtil.getCommits(projectPath)).isEqualTo(commitsBeforePlan);
       assertThat(output).contains(
@@ -385,18 +381,18 @@ class ApplyModuleCommandTest {
         "--node-package-manager",
         "npm",
       };
-      int initExitCode = commandLine(modules, projects).execute(initArgs);
+      int initExitCode = commandLine(modules).execute(initArgs);
       assertThat(initExitCode).isZero();
-      ProjectHistorySummary historyBeforeApply = projects.get(projectPath.toString());
+      ProjectHistorySummary historyBeforeApply = modules.engine().history(projectPath.toString());
       Map<Path, String> filesBefore = projectFiles(projectPath);
       List<String> commitsBeforeApply = GitTestUtil.getCommits(projectPath);
       String[] args = { "apply", "angular-core", "--project-path", projectPath.toString(), "--package-name", "com.mycompany.myapp" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isEqualTo(2);
-      assertThat(projects.get(projectPath.toString()).modules()).containsExactlyElementsOf(historyBeforeApply.modules());
-      assertThat(projects.get(projectPath.toString()).properties()).isEqualTo(historyBeforeApply.properties());
+      assertThat(modules.engine().history(projectPath.toString()).modules()).containsExactlyElementsOf(historyBeforeApply.modules());
+      assertThat(modules.engine().history(projectPath.toString()).properties()).isEqualTo(historyBeforeApply.properties());
       assertThat(projectFiles(projectPath)).isEqualTo(filesBefore);
       assertThat(GitTestUtil.getCommits(projectPath)).isEqualTo(commitsBeforeApply);
       assertThat(output.getErr())
@@ -420,11 +416,11 @@ class ApplyModuleCommandTest {
       Path projectPath = setupProjectTestFolder();
       String[] args = { "apply", "optional-typescript", "--project-path", projectPath.toString(), "--plan" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(GitTestUtil.getCommits(projectPath)).isEmpty();
-      assertThat(projects.get(projectPath.toString()).modules()).isEmpty();
+      assertThat(modules.engine().history(projectPath.toString()).modules()).isEmpty();
       assertThat(output).contains(
         """
         Dependency plan:
@@ -453,18 +449,18 @@ class ApplyModuleCommandTest {
         "--node-package-manager",
         "npm",
       };
-      int initExitCode = commandLine(modules, projects).execute(initArgs);
+      int initExitCode = commandLine(modules).execute(initArgs);
       assertThat(initExitCode).isZero();
-      ProjectHistorySummary historyBeforeApply = projects.get(projectPath.toString());
+      ProjectHistorySummary historyBeforeApply = modules.engine().history(projectPath.toString());
       Map<Path, String> filesBefore = projectFiles(projectPath);
       List<String> commitsBeforeApply = GitTestUtil.getCommits(projectPath);
       String[] args = { "apply", "optional-typescript", "--project-path", projectPath.toString() };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isEqualTo(2);
-      assertThat(projects.get(projectPath.toString()).modules()).containsExactlyElementsOf(historyBeforeApply.modules());
-      assertThat(projects.get(projectPath.toString()).properties()).isEqualTo(historyBeforeApply.properties());
+      assertThat(modules.engine().history(projectPath.toString()).modules()).containsExactlyElementsOf(historyBeforeApply.modules());
+      assertThat(modules.engine().history(projectPath.toString()).properties()).isEqualTo(historyBeforeApply.properties());
       assertThat(projectFiles(projectPath)).isEqualTo(filesBefore);
       assertThat(GitTestUtil.getCommits(projectPath)).isEqualTo(commitsBeforeApply);
       assertThat(output.getErr())
@@ -484,18 +480,17 @@ class ApplyModuleCommandTest {
       Path projectPath = setupProjectTestFolder();
       String[] args = { "apply", "seed4j-extension", "--project-path", projectPath.toString(), "--plan" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(GitTestUtil.getCommits(projectPath)).isEmpty();
-      assertThat(projects.get(projectPath.toString()).modules()).isEmpty();
+      assertThat(modules.engine().history(projectPath.toString()).modules()).isEmpty();
       assertThat(output).contains(
         """
         Dependency plan:
 
         ○ feature:java-build-tool - pending choice: gradle-java, maven-java
         ○ module:java-base - pending
-        ○ module:spring-boot - pending
 
         Resolved parameters:
         """
@@ -517,21 +512,21 @@ class ApplyModuleCommandTest {
         "--node-package-manager",
         "npm",
       };
-      int initExitCode = commandLine(modules, projects).execute(initArgs);
+      int initExitCode = commandLine(modules).execute(initArgs);
       assertThat(initExitCode).isZero();
       String[] mavenJavaArgs = { "apply", "maven-java", "--project-path", projectPath.toString(), "--package-name", "com.mycompany.myapp" };
-      int mavenJavaExitCode = commandLine(modules, projects).execute(mavenJavaArgs);
+      int mavenJavaExitCode = commandLine(modules).execute(mavenJavaArgs);
       assertThat(mavenJavaExitCode).isZero();
-      ProjectHistorySummary historyBeforePlan = projects.get(projectPath.toString());
+      ProjectHistorySummary historyBeforePlan = modules.engine().history(projectPath.toString());
       Map<Path, String> filesBefore = projectFiles(projectPath);
       List<String> commitsBeforePlan = GitTestUtil.getCommits(projectPath);
       String[] planArgs = { "apply", "sonarqube-java-backend", "--project-path", projectPath.toString(), "--plan" };
 
-      int exitCode = commandLine(modules, projects).execute(planArgs);
+      int exitCode = commandLine(modules).execute(planArgs);
 
       assertThat(exitCode).isZero();
-      assertThat(projects.get(projectPath.toString()).modules()).containsExactlyElementsOf(historyBeforePlan.modules());
-      assertThat(projects.get(projectPath.toString()).properties()).isEqualTo(historyBeforePlan.properties());
+      assertThat(modules.engine().history(projectPath.toString()).modules()).containsExactlyElementsOf(historyBeforePlan.modules());
+      assertThat(modules.engine().history(projectPath.toString()).properties()).isEqualTo(historyBeforePlan.properties());
       assertThat(projectFiles(projectPath)).isEqualTo(filesBefore);
       assertThat(GitTestUtil.getCommits(projectPath)).isEqualTo(commitsBeforePlan);
       assertThat(output).contains(
@@ -561,21 +556,21 @@ class ApplyModuleCommandTest {
         "--node-package-manager",
         "npm",
       };
-      int initExitCode = commandLine(modules, projects).execute(initArgs);
+      int initExitCode = commandLine(modules).execute(initArgs);
       assertThat(initExitCode).isZero();
       String[] mavenJavaArgs = { "apply", "maven-java", "--project-path", projectPath.toString(), "--package-name", "com.mycompany.myapp" };
-      int mavenJavaExitCode = commandLine(modules, projects).execute(mavenJavaArgs);
+      int mavenJavaExitCode = commandLine(modules).execute(mavenJavaArgs);
       assertThat(mavenJavaExitCode).isZero();
-      ProjectHistorySummary historyBeforeApply = projects.get(projectPath.toString());
+      ProjectHistorySummary historyBeforeApply = modules.engine().history(projectPath.toString());
       Map<Path, String> filesBefore = projectFiles(projectPath);
       List<String> commitsBeforeApply = GitTestUtil.getCommits(projectPath);
       String[] args = { "apply", "sonarqube-java-backend", "--project-path", projectPath.toString() };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isEqualTo(2);
-      assertThat(projects.get(projectPath.toString()).modules()).containsExactlyElementsOf(historyBeforeApply.modules());
-      assertThat(projects.get(projectPath.toString()).properties()).isEqualTo(historyBeforeApply.properties());
+      assertThat(modules.engine().history(projectPath.toString()).modules()).containsExactlyElementsOf(historyBeforeApply.modules());
+      assertThat(modules.engine().history(projectPath.toString()).properties()).isEqualTo(historyBeforeApply.properties());
       assertThat(projectFiles(projectPath)).isEqualTo(filesBefore);
       assertThat(GitTestUtil.getCommits(projectPath)).isEqualTo(commitsBeforeApply);
       assertThat(output.getErr())
@@ -594,7 +589,7 @@ class ApplyModuleCommandTest {
       Path projectPath = setupProjectTestFolder();
       String[] args = { "apply", "init", "--project-path", projectPath.toString() };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isEqualTo(2);
       assertThat(GitTestUtil.getCommits(projectPath)).isEmpty();
@@ -623,11 +618,11 @@ class ApplyModuleCommandTest {
         "--node-package-manager",
         "npm",
       };
-      int initExitCode = commandLine(modules, projects).execute(initArgs);
+      int initExitCode = commandLine(modules).execute(initArgs);
       assertThat(initExitCode).isZero();
       String[] args = { "apply", "angular-core", "--project-path", projectPath.toString() };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isEqualTo(2);
       assertThat(output.getErr())
@@ -641,7 +636,7 @@ class ApplyModuleCommandTest {
     void shouldShowExampleValuesInHelpDescription(CapturedOutput output) {
       String[] args = { "apply", "init", "--help" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(output)
@@ -657,11 +652,11 @@ class ApplyModuleCommandTest {
       Path projectPath = setupProjectTestFolder();
       String[] args = { "apply", "init", "--project-path", projectPath.toString(), "--plan" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(GitTestUtil.getCommits(projectPath)).isEmpty();
-      assertThat(projects.get(projectPath.toString()).modules()).isEmpty();
+      assertThat(modules.engine().history(projectPath.toString()).modules()).isEmpty();
       assertThat(output)
         .contains(
           """
@@ -696,11 +691,11 @@ class ApplyModuleCommandTest {
       Path projectPath = setupProjectTestFolder();
       String[] args = { "apply", "front-hexagonal-architecture", "--project-path", projectPath.toString(), "--plan" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(GitTestUtil.getCommits(projectPath)).isEmpty();
-      assertThat(projects.get(projectPath.toString()).modules()).isEmpty();
+      assertThat(modules.engine().history(projectPath.toString()).modules()).isEmpty();
       assertThat(output)
         .contains(
           """
@@ -739,7 +734,7 @@ class ApplyModuleCommandTest {
         "npm",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(GitTestUtil.getCommits(projectPath)).contains("Apply module: init");
@@ -762,17 +757,17 @@ class ApplyModuleCommandTest {
         "--node-package-manager",
         "npm",
       };
-      int initExitCode = commandLine(modules, projects).execute(initArgs);
+      int initExitCode = commandLine(modules).execute(initArgs);
       assertThat(initExitCode).isZero();
       String[] mavenJavaArgs = { "apply", "maven-java", "--project-path", projectPath.toString(), "--package-name", "com.mycompany.myapp" };
-      int mavenJavaExitCode = commandLine(modules, projects).execute(mavenJavaArgs);
+      int mavenJavaExitCode = commandLine(modules).execute(mavenJavaArgs);
       assertThat(mavenJavaExitCode).isZero();
       String[] jacocoArgs = { "apply", "jacoco", "--project-path", projectPath.toString() };
-      int jacocoExitCode = commandLine(modules, projects).execute(jacocoArgs);
+      int jacocoExitCode = commandLine(modules).execute(jacocoArgs);
       assertThat(jacocoExitCode).isZero();
       String[] args = { "apply", "sonarqube-java-backend", "--project-path", projectPath.toString() };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(GitTestUtil.getCommits(projectPath)).contains("Apply module: sonarqube-java-backend");
@@ -795,14 +790,14 @@ class ApplyModuleCommandTest {
         "npm",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(GitTestUtil.getCommits(projectPath)).contains("Apply module: init");
     }
 
     private Object projectPropertyValue(Path projectPath, String propertyKey) {
-      ProjectHistorySummary history = projects.get(projectPath.toString());
+      ProjectHistorySummary history = modules.engine().history(projectPath.toString());
       return history.properties().getOrDefault(propertyKey, null);
     }
 
@@ -823,7 +818,7 @@ class ApplyModuleCommandTest {
         "--commit",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(GitTestUtil.getCommits(projectPath)).contains("Apply module: init");
@@ -846,7 +841,7 @@ class ApplyModuleCommandTest {
         "--no-commit",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(GitTestUtil.getCommits(projectPath)).isEmpty();
@@ -868,7 +863,7 @@ class ApplyModuleCommandTest {
         "npm",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isEqualTo(1);
     }
@@ -891,7 +886,7 @@ class ApplyModuleCommandTest {
         "4",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(projectPropertyValue(projectPath, INDENT_SIZE)).isEqualTo(4);
@@ -915,7 +910,7 @@ class ApplyModuleCommandTest {
         "lf",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(projectPropertyValue(projectPath, END_OF_LINE)).isEqualTo("lf");
@@ -924,7 +919,7 @@ class ApplyModuleCommandTest {
     @Test
     void shouldPersistExplicitOverridesAndRetainEarlierParameters() throws IOException {
       Path projectPath = setupProjectTestFolder();
-      int initExitCode = commandLine(modules, projects).execute(
+      int initExitCode = commandLine(modules).execute(
         "apply",
         "init",
         "--project-path",
@@ -938,7 +933,7 @@ class ApplyModuleCommandTest {
       );
       assertThat(initExitCode).isZero();
 
-      int overrideExitCode = commandLine(modules, projects).execute(
+      int overrideExitCode = commandLine(modules).execute(
         "apply",
         "init",
         "--project-path",
@@ -946,7 +941,7 @@ class ApplyModuleCommandTest {
         "--project-name",
         "Atualizado"
       );
-      int javaExitCode = commandLine(modules, projects).execute(
+      int javaExitCode = commandLine(modules).execute(
         "apply",
         "maven-java",
         "--project-path",
@@ -957,7 +952,7 @@ class ApplyModuleCommandTest {
 
       assertThat(overrideExitCode).isZero();
       assertThat(javaExitCode).isZero();
-      assertThat(projects.get(projectPath.toString()).properties())
+      assertThat(modules.engine().history(projectPath.toString()).properties())
         .containsEntry("baseName", "sampleApplication")
         .containsEntry("projectName", "Atualizado")
         .containsEntry("nodePackageManager", "npm")
@@ -982,7 +977,7 @@ class ApplyModuleCommandTest {
         "--node-package-manager",
         "npm",
       };
-      int initModuleExitCode = commandLine(modules, projects).execute(initModuleArgs);
+      int initModuleExitCode = commandLine(modules).execute(initModuleArgs);
       assertThat(initModuleExitCode).isZero();
       String[] mavenJavaModuleArgs = {
         "apply",
@@ -993,7 +988,7 @@ class ApplyModuleCommandTest {
         "com.my.company",
       };
 
-      int mavenJavaModuleExitCode = commandLine(modules, projects).execute(mavenJavaModuleArgs);
+      int mavenJavaModuleExitCode = commandLine(modules).execute(mavenJavaModuleArgs);
 
       assertThat(mavenJavaModuleExitCode).isZero();
       assertThat(projectPropertyValue(projectPath, PROJECT_NAME)).isEqualTo("Seed4J Sample Application");

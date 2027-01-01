@@ -6,8 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.seed4j.cli.IntegrationTest;
 import com.seed4j.cli.SystemOutputCaptor;
-import com.seed4j.history.infrastructure.primary.JavaProjectHistories;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
 import java.io.IOException;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
@@ -16,14 +15,11 @@ import org.springframework.core.env.Environment;
 import org.springframework.test.context.TestPropertySource;
 
 @IntegrationTest
-@TestPropertySource(properties = { "spring.config.location=classpath:/cli/config/seed4j-cli-hidden-resources.yml" })
+@TestPropertySource(properties = { "spring.config.location=classpath:/config/,classpath:/cli/config/seed4j-cli-hidden-resources.yml" })
 class ExternalConfigTest {
 
   @Autowired
-  private JavaProjectHistories projects;
-
-  @Autowired
-  private Seed4JModulesApplicationService modules;
+  private LazySeed4JEngine modules;
 
   @Autowired
   private Environment environment;
@@ -38,7 +34,7 @@ class ExternalConfigTest {
     String[] args = { "list" };
 
     try (SystemOutputCaptor outputCaptor = new SystemOutputCaptor()) {
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(outputCaptor.getOutput()).doesNotContain("gradle-java");
@@ -51,7 +47,7 @@ class ExternalConfigTest {
     String[] args = { "apply", "gitpod", "--project-path", projectPath.toString() };
 
     try (SystemOutputCaptor outputCaptor = new SystemOutputCaptor()) {
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isEqualTo(2);
       assertThat(outputCaptor.getOutput()).contains("Unmatched arguments from index");
@@ -63,7 +59,7 @@ class ExternalConfigTest {
     String[] args = { "completion", "bash" };
 
     try (SystemOutputCaptor outputCaptor = new SystemOutputCaptor()) {
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(outputCaptor.getOutput()).doesNotContain("gradle-java").doesNotContain("gitpod");

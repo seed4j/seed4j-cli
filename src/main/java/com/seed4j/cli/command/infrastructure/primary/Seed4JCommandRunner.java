@@ -19,7 +19,7 @@ class Seed4JCommandRunner implements CommandLineRunner, ExitCodeGenerator {
   @Override
   @ExcludeFromGeneratedCodeCoverage(reason = "Do not need to test when using picocli framework")
   public void run(String... args) {
-    CommandLine commandLine = new CommandLine(command.buildCommandSpec());
+    CommandLine commandLine = new CommandLine(command.buildCommandSpec(args));
     exitCode = commandLine.execute(args);
   }
 

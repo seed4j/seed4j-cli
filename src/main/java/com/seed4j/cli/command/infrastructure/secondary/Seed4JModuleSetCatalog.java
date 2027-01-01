@@ -1,5 +1,11 @@
 package com.seed4j.cli.command.infrastructure.secondary;
 
+import com.seed4j.api.Seed4JModuleSlug;
+import com.seed4j.api.Seed4JSlug;
+import com.seed4j.api.moduledependency.Seed4JLandscapeDependency;
+import com.seed4j.api.moduledependency.Seed4JLandscapeElementType;
+import com.seed4j.api.properties.Seed4JPropertyType;
+import com.seed4j.api.resource.Seed4JModulePropertyDefinition;
 import com.seed4j.cli.command.domain.distribution.DistributionMetadataReader;
 import com.seed4j.cli.command.domain.distribution.Seed4JModuleAvailability;
 import com.seed4j.cli.command.domain.moduleset.ModuleSetBooleanParameterValue;
@@ -17,14 +23,8 @@ import com.seed4j.cli.command.domain.moduleset.ModuleSetPropertyRequirement;
 import com.seed4j.cli.command.domain.moduleset.ModuleSetPropertyType;
 import com.seed4j.cli.command.domain.moduleset.ModuleSetSlug;
 import com.seed4j.cli.command.domain.moduleset.ModuleSetStringParameterValue;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
 import com.seed4j.cli.shared.error.domain.Assert;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
-import com.seed4j.module.domain.Seed4JModuleSlug;
-import com.seed4j.module.domain.Seed4JSlug;
-import com.seed4j.module.domain.landscape.Seed4JLandscapeDependency;
-import com.seed4j.module.domain.landscape.Seed4JLandscapeElementType;
-import com.seed4j.module.domain.properties.Seed4JPropertyType;
-import com.seed4j.module.domain.resource.Seed4JModulePropertyDefinition;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,10 +36,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class Seed4JModuleSetCatalog implements ModuleSetCatalog {
 
-  private final Seed4JModulesApplicationService modules;
+  private final LazySeed4JEngine modules;
   private final DistributionMetadataReader distributionMetadataReader;
 
-  public Seed4JModuleSetCatalog(Seed4JModulesApplicationService modules, DistributionMetadataReader distributionMetadataReader) {
+  public Seed4JModuleSetCatalog(LazySeed4JEngine modules, DistributionMetadataReader distributionMetadataReader) {
     Assert.notNull("modules", modules);
     Assert.notNull("distributionMetadataReader", distributionMetadataReader);
     this.modules = modules;
@@ -50,7 +50,8 @@ public class Seed4JModuleSetCatalog implements ModuleSetCatalog {
   public List<ModuleSetModule> modules() {
     Seed4JModuleAvailability availability = distributionMetadataReader.read().moduleAvailability();
     List<ModuleSetModule> catalogModules = modules
-      .resources()
+      .engine()
+      .modules()
       .stream()
       .filter(resource -> availability.available(resource.slug().get()))
       .map(resource ->
@@ -147,7 +148,8 @@ public class Seed4JModuleSetCatalog implements ModuleSetCatalog {
       .map(slug -> new Seed4JModuleSlug(slug.value()))
       .toList();
     return modules
-      .landscape()
+      .engine()
+      .graph()
       .sort(slugs)
       .stream()
       .map(slug -> new ModuleSetSlug(slug.get()))

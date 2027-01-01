@@ -22,7 +22,10 @@ extension, or work that explicitly chooses another project generator.
 
 1. Decide whether the user requested inspection only or authorized project changes. Inspection, explanation, and planning
    do not authorize mutation. An implementation or change request does authorize execution after a valid plan.
-2. Discover the active CLI and runtime with `seed4j --version`, `seed4j list`, and `seed4j --help`.
+2. Discover the active CLI and runtime with `seed4j --version`, `seed4j list`, and `seed4j --help`. Use
+   `seed4j history --project-path <project>` to see the modules already applied to an existing project. If the module
+   commands report unavailable module sources, run `seed4j sources` and relay the reason to the user instead of
+   editing their configuration.
 3. Infer candidate modules only from the user's requirements and the visible active catalog. Do not invent a static
    catalog or select a missing dependency or feature provider implicitly.
 4. Before constructing an individual invocation, inspect `seed4j apply <module> --help`.

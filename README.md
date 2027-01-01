@@ -24,6 +24,10 @@ npm install -g seed4j-cli
 seed4j --help
 ```
 
+The first command needing the modules downloads the official Seed4J modules (`seed4j-core-modules`) from Maven Central
+into your local Maven repository; later runs work offline. You can add your own extensions as
+[module sources](documentation/Commands.md#module-sources).
+
 You can also run it without a global install:
 
 ```bash

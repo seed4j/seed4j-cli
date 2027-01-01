@@ -3,6 +3,7 @@ package com.seed4j.cli.command.infrastructure.primary;
 import static com.seed4j.cli.command.infrastructure.primary.CliFixture.commandLine;
 import static com.seed4j.cli.command.infrastructure.primary.CliFixture.experimentalCommandLine;
 import static com.seed4j.cli.command.infrastructure.primary.CliFixture.projectFiles;
+import static com.seed4j.cli.command.infrastructure.primary.CliFixture.recordHistoryAction;
 import static com.seed4j.cli.command.infrastructure.primary.CliFixture.setupEmptyProjectTestFolder;
 import static com.seed4j.cli.command.infrastructure.primary.CliFixture.setupProjectTestFolder;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,20 +33,15 @@ import com.seed4j.cli.command.infrastructure.secondary.EngineModuleSetPlanningHi
 import com.seed4j.cli.command.infrastructure.secondary.JGitModuleSetGitStateReader;
 import com.seed4j.cli.command.infrastructure.secondary.NioModuleSetProjectPathValidator;
 import com.seed4j.cli.command.infrastructure.secondary.Seed4JModuleSetCatalog;
-import com.seed4j.history.application.ProjectHistoryApplicationService;
-import com.seed4j.history.domain.ProjectAction;
-import com.seed4j.history.domain.ProjectActionToAppend;
-import com.seed4j.history.infrastructure.primary.JavaProjectHistories;
-import com.seed4j.history.infrastructure.primary.ProjectHistorySummary;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
-import com.seed4j.module.infrastructure.secondary.git.GitTestUtil;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
+import com.seed4j.engine.history.ProjectHistorySummary;
+import com.seed4j.test.GitTestUtil;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -73,13 +69,7 @@ import picocli.CommandLine;
 class ApplyModuleSetCommandTest {
 
   @Autowired
-  private JavaProjectHistories projects;
-
-  @Autowired
-  private Seed4JModulesApplicationService modules;
-
-  @Autowired
-  private ProjectHistoryApplicationService histories;
+  private LazySeed4JEngine modules;
 
   @Nested
   class CommandContract {
@@ -88,7 +78,7 @@ class ApplyModuleSetCommandTest {
     void shouldRegisterExecutableModuleSetCommand(CapturedOutput output) {
       String[] args = { "--help" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(output).contains("apply-set").contains("Apply a validated set of Seed4J modules sequentially");
@@ -98,7 +88,7 @@ class ApplyModuleSetCommandTest {
     void shouldExposePlanningAndCommitOptions(CapturedOutput output) {
       String[] args = { "apply-set", "--help" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(output)
@@ -114,7 +104,7 @@ class ApplyModuleSetCommandTest {
     void shouldKeepEarlierModuleSetCommandExecutableAfterBuildingAnotherCommandTree(CapturedOutput output) {
       ModuleSetPlanningApplicationService planning = planningService(
         new Seed4JModuleSetCatalog(modules, com.seed4j.cli.command.domain.distribution.DistributionMetadata::stable),
-        new EngineModuleSetPlanningHistoryReader(projects)
+        new EngineModuleSetPlanningHistoryReader(modules)
       );
       ApplyModuleSetCommand applyModuleSetCommand = applyModuleSetCommand(planning);
       Seed4JCommandsFactory factory = new Seed4JCommandsFactory(
@@ -128,7 +118,8 @@ class ApplyModuleSetCommandTest {
         ),
         new com.seed4j.cli.command.application.DistributionMetadataApplicationService(
           com.seed4j.cli.command.domain.distribution.DistributionMetadata::stable
-        )
+        ),
+        modules
       );
       CommandLine earlierCommandLine = new CommandLine(factory.buildCommandSpec());
       factory.buildCommandSpec();
@@ -154,7 +145,7 @@ class ApplyModuleSetCommandTest {
     void shouldRequireAtLeastOneModuleSetSlug(CapturedOutput output) {
       String[] args = { "apply-set", "--plan" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isEqualTo(2);
       assertThat(output.getErr()).contains("Missing required parameter: '<module-slug>...'");
@@ -164,7 +155,7 @@ class ApplyModuleSetCommandTest {
     void shouldTreatHiddenModuleSetSlugAsUnknown(CapturedOutput output) {
       String[] args = { "apply-set", "runtime-extension-list-only", "--plan" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isEqualTo(2);
       assertThat(output.getErr()).contains("Unknown requested modules: runtime-extension-list-only");
@@ -178,7 +169,7 @@ class ApplyModuleSetCommandTest {
     void shouldRejectUnavailableModuleBeforeInspectingProjectOrApplyingRemainingSet(@TempDir Path temporaryDirectory) {
       Path projectPath = temporaryDirectory.resolve("project-that-must-not-be-created");
       StringWriter errorOutput = new StringWriter();
-      CommandLine commandLine = experimentalCommandLine(modules, projects);
+      CommandLine commandLine = experimentalCommandLine(modules);
       commandLine.setErr(new PrintWriter(errorOutput, true));
       String[] args = { "apply-set", "init", "seed4j-extension", "--project-path", projectPath.toString() };
 
@@ -198,7 +189,7 @@ class ApplyModuleSetCommandTest {
     void shouldReportDuplicateAndUnknownModuleSetSlugsTogether(CapturedOutput output) {
       String[] args = { "apply-set", "init", "unknown-module", "init", "another-unknown", "--plan" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isEqualTo(2);
       assertThat(output.getErr())
@@ -212,7 +203,7 @@ class ApplyModuleSetCommandTest {
     void shouldRejectDuplicateModuleSetSlugBeforePlanning(CapturedOutput output) {
       String[] args = { "apply-set", "init", "init", "--plan" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isEqualTo(2);
       assertThat(output.getErr())
@@ -306,12 +297,12 @@ class ApplyModuleSetCommandTest {
     void shouldRejectInaccessiblePosixDirectoryWithoutApplyingOrMutatingProject(@TempDir Path projectPath) throws IOException {
       Assumptions.assumeTrue(Files.getFileStore(projectPath).supportsFileAttributeView("posix"));
       Set<PosixFilePermission> originalPermissions = Files.getPosixFilePermissions(projectPath);
-      ProjectHistorySummary historyBefore = projects.get(projectPath.toString());
+      ProjectHistorySummary historyBefore = modules.engine().history(projectPath.toString());
       Map<Path, String> filesBefore = projectFiles(projectPath);
       NioModuleSetProjectPathValidator projectPathValidator = new NioModuleSetProjectPathValidator();
       ModuleSetPlanningApplicationService planning = new ModuleSetPlanningApplicationService(
         new Seed4JModuleSetCatalog(modules, com.seed4j.cli.command.domain.distribution.DistributionMetadata::stable),
-        new EngineModuleSetPlanningHistoryReader(projects),
+        new EngineModuleSetPlanningHistoryReader(modules),
         projectPathValidator,
         new JGitModuleSetGitStateReader(),
         new com.seed4j.cli.command.application.DistributionMetadataApplicationService(
@@ -351,8 +342,8 @@ class ApplyModuleSetCommandTest {
       try (Stream<Path> paths = Files.list(projectPath)) {
         assertThat(paths).isEmpty();
       }
-      assertThat(projects.get(projectPath.toString()).modules()).containsExactlyElementsOf(historyBefore.modules());
-      assertThat(projects.get(projectPath.toString()).properties()).isEqualTo(historyBefore.properties());
+      assertThat(modules.engine().history(projectPath.toString()).modules()).containsExactlyElementsOf(historyBefore.modules());
+      assertThat(modules.engine().history(projectPath.toString()).properties()).isEqualTo(historyBefore.properties());
       assertThat(projectFiles(projectPath)).isEqualTo(filesBefore);
       assertThat(projectPath.resolve(".git")).doesNotExist();
       assertThat(Files.getPosixFilePermissions(projectPath)).isEqualTo(originalPermissions);
@@ -444,7 +435,7 @@ class ApplyModuleSetCommandTest {
         "--plan",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(output)
@@ -470,7 +461,7 @@ class ApplyModuleSetCommandTest {
       Path projectPath = setupProjectTestFolder();
       String[] args = { "apply-set", "angular-core", "--project-path", projectPath.toString(), "--plan" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isEqualTo(2);
       assertThat(output.getErr())
@@ -510,7 +501,7 @@ class ApplyModuleSetCommandTest {
         "--plan",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(projectPath).doesNotExist();
@@ -534,7 +525,7 @@ class ApplyModuleSetCommandTest {
         "--plan",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       try (java.util.stream.Stream<Path> entries = java.nio.file.Files.list(projectPath)) {
@@ -580,7 +571,7 @@ class ApplyModuleSetCommandTest {
       }
       ModuleSetPlanningApplicationService planning = new ModuleSetPlanningApplicationService(
         new Seed4JModuleSetCatalog(modules, com.seed4j.cli.command.domain.distribution.DistributionMetadata::stable),
-        new EngineModuleSetPlanningHistoryReader(projects),
+        new EngineModuleSetPlanningHistoryReader(modules),
         new NioModuleSetProjectPathValidator(),
         new JGitModuleSetGitStateReader(),
         new com.seed4j.cli.command.application.DistributionMetadataApplicationService(
@@ -614,7 +605,7 @@ class ApplyModuleSetCommandTest {
         .contains("Status: INVALID")
         .endsWith("No changes were applied.\n");
       assertThat(pathsAfter).containsExactlyElementsOf(pathsBefore);
-      assertThat(projects.get(projectPath.toString()).modules()).isEmpty();
+      assertThat(modules.engine().history(projectPath.toString()).modules()).isEmpty();
       assertThat(projectPath.resolve(".git")).doesNotExist();
     }
   }
@@ -643,7 +634,7 @@ class ApplyModuleSetCommandTest {
         "--plan",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(output)
@@ -661,7 +652,7 @@ class ApplyModuleSetCommandTest {
         .containsOnlyOnce("✓ baseName:")
         .containsOnlyOnce("✓ nodePackageManager:")
         .contains("Status: VALID");
-      assertThat(projects.get(projectPath.toString()).modules()).isEmpty();
+      assertThat(modules.engine().history(projectPath.toString()).modules()).isEmpty();
       assertThat(GitTestUtil.getCommits(projectPath)).isEmpty();
     }
 
@@ -670,7 +661,7 @@ class ApplyModuleSetCommandTest {
       Path projectPath = java.nio.file.Files.createTempDirectory("seed4j-cli-apply-set-feature-");
       String[] args = { "apply-set", "seed4j-extension", "--project-path", projectPath.toString(), "--plan" };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isEqualTo(2);
       assertThat(output.getErr())
@@ -707,7 +698,7 @@ class ApplyModuleSetCommandTest {
         "--plan",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isEqualTo(2);
       assertThat(output.getErr())
@@ -795,14 +786,9 @@ class ApplyModuleSetCommandTest {
         List.of(moduleSlug)
       );
       Path projectPath = setupEmptyProjectTestFolder();
-      histories.append(
-        new ProjectActionToAppend(
-          new com.seed4j.history.domain.ProjectPath(projectPath.toString()),
-          ProjectAction.builder().module("history-fixture").date(Instant.EPOCH).parameters(Map.of("indentSize", "2"))
-        )
-      );
+      recordHistoryAction(projectPath, "history-fixture", Map.of("indentSize", "2"));
       Map<Path, String> filesBefore = projectFiles(projectPath);
-      ModuleSetPlanningApplicationService planning = planningService(catalog, new EngineModuleSetPlanningHistoryReader(projects));
+      ModuleSetPlanningApplicationService planning = planningService(catalog, new EngineModuleSetPlanningHistoryReader(modules));
       String[] args = { "integer-module", "--project-path", projectPath.toString(), "--plan" };
 
       int exitCode = new CommandLine(applyModuleSetCommand(planning).spec()).execute(args);
@@ -835,14 +821,9 @@ class ApplyModuleSetCommandTest {
         List.of(moduleSlug)
       );
       Path projectPath = setupEmptyProjectTestFolder();
-      histories.append(
-        new ProjectActionToAppend(
-          new com.seed4j.history.domain.ProjectPath(projectPath.toString()),
-          ProjectAction.builder().module("history-fixture").date(Instant.EPOCH).parameters(Map.of("indentSize", "2"))
-        )
-      );
+      recordHistoryAction(projectPath, "history-fixture", Map.of("indentSize", "2"));
       Map<Path, String> filesBefore = projectFiles(projectPath);
-      ModuleSetPlanningApplicationService planning = planningService(catalog, new EngineModuleSetPlanningHistoryReader(projects));
+      ModuleSetPlanningApplicationService planning = planningService(catalog, new EngineModuleSetPlanningHistoryReader(modules));
       String[] args = { "integer-module", "--project-path", projectPath.toString(), "--indent-size", "3", "--plan" };
 
       int exitCode = new CommandLine(applyModuleSetCommand(planning).spec()).execute(args);
@@ -913,14 +894,9 @@ class ApplyModuleSetCommandTest {
       Path projectPath = setupEmptyProjectTestFolder();
       Map<String, Object> parameters = new HashMap<>();
       parameters.put(indentSize.value(), unsupportedHistoryValue);
-      histories.append(
-        new ProjectActionToAppend(
-          new com.seed4j.history.domain.ProjectPath(projectPath.toString()),
-          ProjectAction.builder().module("history-fixture").date(Instant.EPOCH).parameters(parameters)
-        )
-      );
+      recordHistoryAction(projectPath, "history-fixture", parameters);
       Map<Path, String> filesBefore = projectFiles(projectPath);
-      ModuleSetPlanningApplicationService planning = planningService(catalog, new EngineModuleSetPlanningHistoryReader(projects));
+      ModuleSetPlanningApplicationService planning = planningService(catalog, new EngineModuleSetPlanningHistoryReader(modules));
       String[] args = { "integer-module", "--project-path", projectPath.toString(), "--plan" };
 
       int exitCode = new CommandLine(applyModuleSetCommand(planning).spec()).execute(args);
@@ -942,8 +918,12 @@ class ApplyModuleSetCommandTest {
 
     @ParameterizedTest
     @MethodSource("supportedHistoryParameters")
-    void shouldResolveTypedHistoryAtSeed4JBoundary(ModuleSetPropertyType type, Object value, String renderedValue, CapturedOutput output)
-      throws IOException {
+    void shouldResolveTypedHistoryAtSeed4JBoundary(
+      ModuleSetPropertyType type,
+      Object value,
+      String renderedValue,
+      CapturedOutput output
+    ) throws IOException {
       ModuleSetSlug moduleSlug = new ModuleSetSlug("typed-module");
       ModuleSetPropertyKey historyValue = new ModuleSetPropertyKey("historyValue");
       ModuleSetPropertyDefinition property = new ModuleSetPropertyDefinition(
@@ -959,14 +939,9 @@ class ApplyModuleSetCommandTest {
         List.of(moduleSlug)
       );
       Path projectPath = setupEmptyProjectTestFolder();
-      histories.append(
-        new ProjectActionToAppend(
-          new com.seed4j.history.domain.ProjectPath(projectPath.toString()),
-          ProjectAction.builder().module("history-fixture").date(Instant.EPOCH).parameters(Map.of("historyValue", value))
-        )
-      );
+      recordHistoryAction(projectPath, "history-fixture", Map.of("historyValue", value));
       Map<Path, String> filesBefore = projectFiles(projectPath);
-      ModuleSetPlanningApplicationService planning = planningService(catalog, new EngineModuleSetPlanningHistoryReader(projects));
+      ModuleSetPlanningApplicationService planning = planningService(catalog, new EngineModuleSetPlanningHistoryReader(modules));
       String[] args = { "typed-module", "--project-path", projectPath.toString(), "--plan" };
 
       int exitCode = new CommandLine(applyModuleSetCommand(planning).spec()).execute(args);
@@ -1004,14 +979,9 @@ class ApplyModuleSetCommandTest {
         List.of(moduleSlug)
       );
       Path projectPath = setupEmptyProjectTestFolder();
-      histories.append(
-        new ProjectActionToAppend(
-          new com.seed4j.history.domain.ProjectPath(projectPath.toString()),
-          ProjectAction.builder().module("history-fixture").date(Instant.EPOCH).parameters(Map.of(indentSize.value(), true))
-        )
-      );
+      recordHistoryAction(projectPath, "history-fixture", Map.of(indentSize.value(), true));
       Map<Path, String> filesBefore = projectFiles(projectPath);
-      ModuleSetPlanningApplicationService planning = planningService(catalog, new EngineModuleSetPlanningHistoryReader(projects));
+      ModuleSetPlanningApplicationService planning = planningService(catalog, new EngineModuleSetPlanningHistoryReader(modules));
       String[] args = { "integer-module", "--project-path", projectPath.toString(), "--plan" };
 
       int exitCode = new CommandLine(applyModuleSetCommand(planning).spec()).execute(args);
@@ -1227,10 +1197,10 @@ class ApplyModuleSetCommandTest {
         "com.mycompany.sample",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
-      assertThat(projects.get(projectPath.toString()).modules()).containsExactly("init", "maven-java");
+      assertThat(modules.engine().history(projectPath.toString()).modules()).containsExactly("init", "maven-java");
       assertThat(GitTestUtil.getCommits(projectPath)).hasSize(2);
       assertThat(output.getOut())
         .contains(
@@ -1293,10 +1263,10 @@ class ApplyModuleSetCommandTest {
         "--no-commit",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
-      assertThat(projects.get(projectPath.toString()).modules()).containsExactly("init", "maven-java");
+      assertThat(modules.engine().history(projectPath.toString()).modules()).containsExactly("init", "maven-java");
       assertThat(projectPath.resolve("pom.xml")).exists();
       assertThat(projectPath.resolve(".git")).doesNotExist();
       assertThat(output.getOut())
@@ -1321,18 +1291,18 @@ class ApplyModuleSetCommandTest {
         "--node-package-manager",
         "npm",
       };
-      int applyExitCode = commandLine(modules, projects).execute(applyArgs);
+      int applyExitCode = commandLine(modules).execute(applyArgs);
       assertThat(applyExitCode).isZero();
-      ProjectHistorySummary historyBeforePlan = projects.get(projectPath.toString());
+      ProjectHistorySummary historyBeforePlan = modules.engine().history(projectPath.toString());
       Map<Path, String> filesBefore = projectFiles(projectPath);
       List<String> commitsBeforePlan = GitTestUtil.getCommits(projectPath);
       String[] planArgs = { "apply-set", "init", "--project-path", projectPath.toString(), "--plan" };
 
-      int exitCode = commandLine(modules, projects).execute(planArgs);
+      int exitCode = commandLine(modules).execute(planArgs);
 
       assertThat(exitCode).isZero();
-      assertThat(projects.get(projectPath.toString()).modules()).containsExactlyElementsOf(historyBeforePlan.modules());
-      assertThat(projects.get(projectPath.toString()).properties()).isEqualTo(historyBeforePlan.properties());
+      assertThat(modules.engine().history(projectPath.toString()).modules()).containsExactlyElementsOf(historyBeforePlan.modules());
+      assertThat(modules.engine().history(projectPath.toString()).properties()).isEqualTo(historyBeforePlan.properties());
       assertThat(projectFiles(projectPath)).isEqualTo(filesBefore);
       assertThat(GitTestUtil.getCommits(projectPath)).isEqualTo(commitsBeforePlan);
       assertThat(output)
@@ -1361,14 +1331,14 @@ class ApplyModuleSetCommandTest {
         "--node-package-manager",
         "npm",
       };
-      int applyExitCode = commandLine(modules, projects).execute(applyArgs);
+      int applyExitCode = commandLine(modules).execute(applyArgs);
       assertThat(applyExitCode).isZero();
       String[] applySetArgs = { "apply-set", "init", "--project-path", projectPath.toString() };
 
-      int exitCode = commandLine(modules, projects).execute(applySetArgs);
+      int exitCode = commandLine(modules).execute(applySetArgs);
 
       assertThat(exitCode).isZero();
-      assertThat(projects.get(projectPath.toString()).modules()).containsExactly("init", "init");
+      assertThat(modules.engine().history(projectPath.toString()).modules()).containsExactly("init", "init");
       assertThat(GitTestUtil.getCommits(projectPath)).hasSize(2);
       assertThat(output.getOut())
         .contains("1. init (reapplied)")
@@ -1394,7 +1364,7 @@ class ApplyModuleSetCommandTest {
         "npm",
       };
 
-      int exitCode = commandLine(modules, projects).execute(args);
+      int exitCode = commandLine(modules).execute(args);
 
       assertThat(exitCode).isZero();
       assertThat(output.getErr())
@@ -1411,11 +1381,11 @@ class ApplyModuleSetCommandTest {
     void shouldWarnThatDirtyWorktreePlanIsReadOnlyWithoutApplyingModules(CapturedOutput output) throws IOException {
       Path projectPath = setupProjectTestFolder();
       java.nio.file.Files.writeString(projectPath.resolve("existing-change.txt"), "keep me");
-      List<String> historyBefore = List.copyOf(projects.get(projectPath.toString()).modules());
+      List<String> historyBefore = List.copyOf(modules.engine().history(projectPath.toString()).modules());
       List<String> commitsBefore = GitTestUtil.getCommits(projectPath);
       ModuleSetPlanningApplicationService planning = new ModuleSetPlanningApplicationService(
         new Seed4JModuleSetCatalog(modules, com.seed4j.cli.command.domain.distribution.DistributionMetadata::stable),
-        new EngineModuleSetPlanningHistoryReader(projects),
+        new EngineModuleSetPlanningHistoryReader(modules),
         new NioModuleSetProjectPathValidator(),
         new JGitModuleSetGitStateReader(),
         new com.seed4j.cli.command.application.DistributionMetadataApplicationService(
@@ -1452,7 +1422,7 @@ class ApplyModuleSetCommandTest {
         )
         .doesNotContain("Execution will continue automatically.");
       assertThat(output.getOut()).contains("Status: VALID").contains("No changes were applied.").doesNotContain("Applying module set:");
-      assertThat(projects.get(projectPath.toString()).modules()).containsExactlyElementsOf(historyBefore);
+      assertThat(modules.engine().history(projectPath.toString()).modules()).containsExactlyElementsOf(historyBefore);
       assertThat(GitTestUtil.getCommits(projectPath)).isEqualTo(commitsBefore);
     }
 

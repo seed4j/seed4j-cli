@@ -2,6 +2,7 @@ package com.seed4j.cli.command.infrastructure.primary;
 
 import static com.seed4j.cli.command.infrastructure.primary.CliFixture.commandLine;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import com.seed4j.cli.IntegrationTest;
 import com.seed4j.cli.command.application.DistributionMetadataApplicationService;
@@ -12,8 +13,7 @@ import com.seed4j.cli.command.domain.distribution.ReleaseChannel;
 import com.seed4j.cli.command.domain.distribution.Seed4JDependencyCoordinate;
 import com.seed4j.cli.command.domain.distribution.Seed4JModuleAvailability;
 import com.seed4j.cli.command.domain.distribution.Seed4JUpstreamCommit;
-import com.seed4j.history.infrastructure.primary.JavaProjectHistories;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -29,16 +29,13 @@ import picocli.CommandLine;
 class Seed4JCommandsFactoryTest {
 
   @Autowired
-  private JavaProjectHistories projects;
-
-  @Autowired
-  private Seed4JModulesApplicationService modules;
+  private LazySeed4JEngine modules;
 
   @Test
   void shouldShowHelpMessageWhenNoCommand(CapturedOutput output) {
     String[] args = {};
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isEqualTo(2);
     assertThat(output)
@@ -55,7 +52,7 @@ class Seed4JCommandsFactoryTest {
   void shouldRunCommandWhenDebugFlagPrecedesIt(CapturedOutput output) {
     String[] args = { "--debug", "list" };
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isZero();
     assertThat(output).containsPattern("(?m)^\\s{2}init\\s{2,}").doesNotContain("Unknown option");
@@ -65,7 +62,7 @@ class Seed4JCommandsFactoryTest {
   void shouldRejectDebugFlagAfterCommand(CapturedOutput output) {
     String[] args = { "list", "--debug" };
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isEqualTo(2);
     assertThat(output).contains("Unknown option: '--debug'");
@@ -84,7 +81,8 @@ class Seed4JCommandsFactoryTest {
     Seed4JCommandsFactory factory = new Seed4JCommandsFactory(
       List.of(),
       new Seed4JVersionProvider("1", "2", new DistributionMetadataApplicationService(() -> experimentalMetadata)),
-      new DistributionMetadataApplicationService(() -> experimentalMetadata)
+      new DistributionMetadataApplicationService(() -> experimentalMetadata),
+      mock(LazySeed4JEngine.class)
     );
     String[] args = { "--help" };
 
@@ -113,7 +111,8 @@ class Seed4JCommandsFactoryTest {
     Seed4JCommandsFactory factory = new Seed4JCommandsFactory(
       List.of(),
       new Seed4JVersionProvider("3.0.0-experimental.4", "externally-overridden-version", distribution),
-      distribution
+      distribution,
+      mock(LazySeed4JEngine.class)
     );
     String[] args = { "--version" };
 
@@ -123,7 +122,7 @@ class Seed4JCommandsFactoryTest {
     assertThat(output)
       .contains("Seed4J CLI v3.0.0-experimental.4")
       .contains("Release channel: experimental")
-      .contains("Seed4J version: 2.2.1-main.20260907.055800.0123456789ab-SNAPSHOT")
+      .contains("Seed4J engine: v2.2.1-main.20260907.055800.0123456789ab-SNAPSHOT")
       .doesNotContain("externally-overridden-version")
       .contains("Seed4J upstream commit: " + upstreamCommit.value());
   }
@@ -132,22 +131,22 @@ class Seed4JCommandsFactoryTest {
   void shouldRenderVersionOutputUsingProjectBuildMetadata(CapturedOutput output) {
     String[] args = { "--version" };
 
-    int exitCode = commandLine(modules, projects, "9.9.9", "8.8.8").execute(args);
+    int exitCode = commandLine(modules, "9.9.9", "8.8.8").execute(args);
 
     assertThat(exitCode).isZero();
-    assertThat(output).contains("Seed4J CLI v9.9.9").contains("Seed4J version: 8.8.8");
+    assertThat(output).contains("Seed4J CLI v9.9.9").contains("Seed4J engine: v8.8.8");
   }
 
   @Test
   void shouldUseSafeFallbackWhenNoVersionMetadataIsAvailable(CapturedOutput output) {
     String[] args = { "--version" };
 
-    int exitCode = commandLine(modules, projects, "", "").execute(args);
+    int exitCode = commandLine(modules, "", "").execute(args);
 
     assertThat(exitCode).isZero();
     assertThat(output)
       .contains("Seed4J CLI vunknown")
-      .contains("Seed4J version: unknown")
+      .contains("Seed4J engine: vunknown")
       .contains("Runtime mode: standard")
       .doesNotContain("vnull")
       .doesNotContain("version: null")
@@ -159,12 +158,12 @@ class Seed4JCommandsFactoryTest {
   void shouldShowVersion(CapturedOutput output) {
     String[] args = { "--version" };
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isZero();
     assertThat(output)
       .contains("Seed4J CLI v1")
-      .contains("Seed4J version: 2")
+      .contains("Seed4J engine: v2")
       .contains("Runtime mode: standard")
       .doesNotContain("Distribution ID")
       .doesNotContain("Distribution version");

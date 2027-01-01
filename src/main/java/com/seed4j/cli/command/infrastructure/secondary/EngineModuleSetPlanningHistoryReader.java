@@ -11,9 +11,9 @@ import com.seed4j.cli.command.domain.moduleset.ModuleSetPropertyKey;
 import com.seed4j.cli.command.domain.moduleset.ModuleSetSlug;
 import com.seed4j.cli.command.domain.moduleset.ModuleSetStringParameterValue;
 import com.seed4j.cli.command.domain.moduleset.UnsupportedModuleSetHistoryParameter;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
 import com.seed4j.cli.shared.error.domain.Assert;
-import com.seed4j.history.infrastructure.primary.JavaProjectHistories;
-import com.seed4j.history.infrastructure.primary.ProjectHistorySummary;
+import com.seed4j.engine.history.ProjectHistorySummary;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,16 +25,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class EngineModuleSetPlanningHistoryReader implements ModuleSetPlanningHistoryReader {
 
-  private final JavaProjectHistories projects;
+  private final LazySeed4JEngine projects;
 
-  public EngineModuleSetPlanningHistoryReader(JavaProjectHistories projects) {
+  public EngineModuleSetPlanningHistoryReader(LazySeed4JEngine projects) {
     Assert.notNull("projects", projects);
     this.projects = projects;
   }
 
   @Override
   public ModuleSetPlanningHistory history(ModuleSetProjectPath projectPath) {
-    ProjectHistorySummary history = projects.get(projectPath.value().toString());
+    ProjectHistorySummary history = projects.engine().history(projectPath.value().toString());
     return new ModuleSetPlanningHistory(appliedModules(history), historyParameters(history));
   }
 

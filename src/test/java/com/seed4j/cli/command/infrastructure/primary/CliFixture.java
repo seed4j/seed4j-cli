@@ -16,14 +16,14 @@ import com.seed4j.cli.command.infrastructure.secondary.JGitModuleSetGitStateRead
 import com.seed4j.cli.command.infrastructure.secondary.NioModuleSetProjectPathValidator;
 import com.seed4j.cli.command.infrastructure.secondary.Seed4JModuleSetCatalog;
 import com.seed4j.cli.command.infrastructure.secondary.Seed4JModuleSetModuleApplier;
-import com.seed4j.history.infrastructure.primary.JavaProjectHistories;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
-import com.seed4j.module.infrastructure.secondary.git.GitTestUtil;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
+import com.seed4j.test.GitTestUtil;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,6 +31,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 import picocli.CommandLine;
+import tools.jackson.databind.json.JsonMapper;
 
 class CliFixture {
 
@@ -61,6 +62,19 @@ class CliFixture {
     Files.writeString(historyFile, EMPTY_HISTORY);
   }
 
+  static void recordHistoryAction(Path projectPath, String module, Map<String, Object> parameters) throws IOException {
+    Map<String, Object> action = new LinkedHashMap<>();
+    action.put("module", module);
+    action.put("date", "1970-01-01T00:00:00Z");
+    action.put("properties", parameters);
+    Files.writeString(
+      projectPath.resolve(HISTORY_FILE),
+      JsonMapper.builder()
+        .build()
+        .writeValueAsString(Map.of("actions", List.of(action)))
+    );
+  }
+
   static Map<Path, String> projectFiles(Path projectPath) throws IOException {
     Map<Path, String> files = new TreeMap<>();
     try (Stream<Path> paths = Files.walk(projectPath)) {
@@ -81,19 +95,13 @@ class CliFixture {
     GitTestUtil.execute(project, "config", "user.name", "\"Test\"");
   }
 
-  static CommandLine commandLine(Seed4JModulesApplicationService modules, JavaProjectHistories projects) {
-    return commandLine(modules, projects, "1", "2");
+  static CommandLine commandLine(LazySeed4JEngine modules) {
+    return commandLine(modules, "1", "2");
   }
 
-  static CommandLine commandLine(
-    Seed4JModulesApplicationService modules,
-    JavaProjectHistories projects,
-    String projectCliVersion,
-    String projectSeed4JVersion
-  ) {
+  static CommandLine commandLine(LazySeed4JEngine modules, String projectCliVersion, String projectSeed4JVersion) {
     return commandLine(
       modules,
-      projects,
       projectCliVersion,
       projectSeed4JVersion,
       new BashCompletionInstallApplicationService(script ->
@@ -107,10 +115,9 @@ class CliFixture {
     );
   }
 
-  static CommandLine experimentalCommandLine(Seed4JModulesApplicationService modules, JavaProjectHistories projects) {
+  static CommandLine experimentalCommandLine(LazySeed4JEngine modules) {
     return commandLine(
       modules,
-      projects,
       "3.0.0-experimental.1",
       "2.2.1-main.20260907.055800-SNAPSHOT",
       new BashCompletionInstallApplicationService(script ->
@@ -136,16 +143,14 @@ class CliFixture {
   }
 
   static CommandLine commandLine(
-    Seed4JModulesApplicationService modules,
-    JavaProjectHistories projects,
+    LazySeed4JEngine modules,
     BashCompletionInstallApplicationService bashCompletionInstallApplicationService
   ) {
-    return commandLine(modules, projects, "1", "2", bashCompletionInstallApplicationService, DistributionMetadata.stable());
+    return commandLine(modules, "1", "2", bashCompletionInstallApplicationService, DistributionMetadata.stable());
   }
 
   private static CommandLine commandLine(
-    Seed4JModulesApplicationService modules,
-    JavaProjectHistories projects,
+    LazySeed4JEngine modules,
     String projectCliVersion,
     String projectSeed4JVersion,
     BashCompletionInstallApplicationService bashCompletionInstallApplicationService,
@@ -153,11 +158,11 @@ class CliFixture {
   ) {
     DistributionMetadataApplicationService distribution = new DistributionMetadataApplicationService(() -> distributionMetadata);
     ListModulesCommand listModulesCommand = new ListModulesCommand(modules, distribution);
-    ApplyModuleSubCommandsFactory subCommandsFactory = new ApplyModuleSubCommandsFactory(modules, projects);
+    ApplyModuleSubCommandsFactory subCommandsFactory = new ApplyModuleSubCommandsFactory(modules);
     ApplyModuleCommand applyModuleCommand = new ApplyModuleCommand(modules, subCommandsFactory, distribution);
     ModuleSetPlanningApplicationService moduleSetPlanningApplicationService = new ModuleSetPlanningApplicationService(
       new Seed4JModuleSetCatalog(modules, () -> distributionMetadata),
-      new EngineModuleSetPlanningHistoryReader(projects),
+      new EngineModuleSetPlanningHistoryReader(modules),
       new NioModuleSetProjectPathValidator(),
       new JGitModuleSetGitStateReader(),
       distribution
@@ -170,9 +175,17 @@ class CliFixture {
     Seed4JVersionProvider versionProvider = new Seed4JVersionProvider(projectCliVersion, projectSeed4JVersion, distribution);
 
     Seed4JCommandsFactory seed4JCommandsFactory = new Seed4JCommandsFactory(
-      List.of(listModulesCommand, applyModuleCommand, applyModuleSetCommand, new ExtensionCommand(), completionCommand),
+      List.of(
+        listModulesCommand,
+        applyModuleCommand,
+        applyModuleSetCommand,
+        new HistoryCommand(modules),
+        new ExtensionCommand(),
+        completionCommand
+      ),
       versionProvider,
-      distribution
+      distribution,
+      modules
     );
 
     CommandLine commandLine = new CommandLine(seed4JCommandsFactory.buildCommandSpec());

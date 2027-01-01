@@ -78,7 +78,8 @@ function withoutComments(xml) {
 function requireSeed4JDependencies(pom) {
   const expectedDependencies = [
     { role: 'engine', artifactId: '${seed4j.artifact-id}', scope: 'compile' },
-    { role: 'core modules', artifactId: 'seed4j-core-modules', scope: 'compile' },
+    { role: 'api', artifactId: 'seed4j-api', scope: 'compile', version: '${seed4j-api.version}' },
+    { role: 'core modules', artifactId: 'seed4j-core-modules', scope: 'test' },
     { role: 'test support', artifactId: 'seed4j-test', scope: 'test' },
   ];
   const project = childElements(pom, 'project')[0] ?? '';
@@ -98,7 +99,7 @@ function requireSeed4JDependencies(pom) {
   const seed4jGroups = ['${seed4j.group-id}', 'com.seed4j', 'io.github.renanfranca'];
   const seed4jDependencies = dependencies.filter(dependency => dependency.groupId.some(group => seed4jGroups.includes(group)));
   if (seed4jDependencies.length !== expectedDependencies.length) {
-    throw new Error('Only the engine, core modules and test support may be declared as direct Seed4J dependencies.');
+    throw new Error('Only the engine, api, core modules and test support may be declared as direct Seed4J dependencies.');
   }
 }
 
@@ -124,7 +125,7 @@ function childElements(xml, name) {
   return elements;
 }
 
-function requireDependency(dependencies, { role, artifactId, scope }) {
+function requireDependency(dependencies, { role, artifactId, scope, version = '${seed4j.version}' }) {
   if (dependencies.length !== 1) {
     throw new Error(`Seed4J ${role} dependency artifactId must be '${artifactId}' and declared exactly once in project dependencies.`);
   }
@@ -132,7 +133,7 @@ function requireDependency(dependencies, { role, artifactId, scope }) {
   for (const [field, expected, defaultValue] of [
     ['groupId', '${seed4j.group-id}'],
     ['artifactId', artifactId],
-    ['version', '${seed4j.version}'],
+    ['version', version],
     ['type', 'jar', 'jar'],
     ['classifier', '', ''],
     ['scope', scope, 'compile'],

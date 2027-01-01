@@ -1,8 +1,8 @@
 package com.seed4j.cli.command.infrastructure.primary;
 
-import com.seed4j.module.domain.properties.Seed4JPropertyDefaultValue;
-import com.seed4j.module.domain.resource.Seed4JModulePropertiesDefinition;
-import com.seed4j.module.domain.resource.Seed4JModulePropertyDefinition;
+import com.seed4j.api.properties.Seed4JPropertyDefaultValue;
+import com.seed4j.api.resource.Seed4JModulePropertiesDefinition;
+import com.seed4j.api.resource.Seed4JModulePropertyDefinition;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;

@@ -1,21 +1,21 @@
 package com.seed4j.cli.command.infrastructure.primary;
 
+import com.seed4j.api.resource.Seed4JModuleResource;
 import com.seed4j.cli.command.application.DistributionMetadataApplicationService;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
-import com.seed4j.module.domain.resource.Seed4JModuleResource;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
 import java.util.Comparator;
 import org.springframework.stereotype.Component;
 import picocli.CommandLine.Model.CommandSpec;
 
 @Component
-class ApplyModuleCommand implements Seed4JCommand {
+class ApplyModuleCommand implements Seed4JModuleCommand {
 
-  private final Seed4JModulesApplicationService modules;
+  private final LazySeed4JEngine modules;
   private final ApplyModuleSubCommandsFactory subCommandsFactory;
   private final DistributionMetadataApplicationService distribution;
 
   public ApplyModuleCommand(
-    Seed4JModulesApplicationService modules,
+    LazySeed4JEngine modules,
     ApplyModuleSubCommandsFactory subCommandsFactory,
     DistributionMetadataApplicationService distribution
   ) {
@@ -46,7 +46,8 @@ class ApplyModuleCommand implements Seed4JCommand {
 
   private void addModuleSlugSubcommands(CommandSpec spec) {
     modules
-      .resources()
+      .engine()
+      .modules()
       .stream()
       .sorted(byModuleSlug())
       .forEach(module -> addModuleSubcommand(spec, module));

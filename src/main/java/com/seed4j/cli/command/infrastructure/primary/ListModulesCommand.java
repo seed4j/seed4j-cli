@@ -1,10 +1,10 @@
 package com.seed4j.cli.command.infrastructure.primary;
 
+import com.seed4j.api.moduledependency.Seed4JLandscapeDependency;
+import com.seed4j.api.resource.Seed4JModuleResource;
 import com.seed4j.cli.command.application.DistributionMetadataApplicationService;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
-import com.seed4j.module.domain.landscape.Seed4JLandscapeDependency;
-import com.seed4j.module.domain.resource.Seed4JModuleResource;
-import com.seed4j.module.domain.resource.Seed4JModulesResources;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
+import com.seed4j.engine.catalog.Seed4JModulesResources;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -16,15 +16,15 @@ import picocli.CommandLine.ExitCode;
 import picocli.CommandLine.Model.CommandSpec;
 
 @Component
-class ListModulesCommand implements Seed4JCommand, Callable<Integer> {
+class ListModulesCommand implements Seed4JModuleCommand, Callable<Integer> {
 
   private static final int MAX_DEPENDENCIES_COLUMN_WIDTH = 60;
   private static final String COLUMN_SEPARATOR = "  ";
 
-  private final Seed4JModulesApplicationService modules;
+  private final LazySeed4JEngine modules;
   private final DistributionMetadataApplicationService distribution;
 
-  public ListModulesCommand(Seed4JModulesApplicationService modules, DistributionMetadataApplicationService distribution) {
+  public ListModulesCommand(LazySeed4JEngine modules, DistributionMetadataApplicationService distribution) {
     this.modules = modules;
     this.distribution = distribution;
   }
@@ -44,7 +44,7 @@ class ListModulesCommand implements Seed4JCommand, Callable<Integer> {
 
   @Override
   public Integer call() {
-    Seed4JModulesResources modulesResources = modules.resources();
+    Seed4JModulesResources modulesResources = modules.engine().modules();
     List<Seed4JModuleResource> sortedModules = modulesResources
       .stream()
       .filter(module -> distribution.metadata().moduleAvailability().available(module.slug().get()))
@@ -56,7 +56,7 @@ class ListModulesCommand implements Seed4JCommand, Callable<Integer> {
       .collect(Collectors.toUnmodifiableSet());
     List<ListModuleRow> rows = sortedModules
       .stream()
-      .map(moduleResource -> toRow(moduleResource, visibleModuleSlugs))
+      .map(moduleResource -> toRow(moduleResource, visibleModuleSlugs, modulesResources))
       .toList();
     System.out.printf("Available seed4j modules (%s):%n", rows.size());
     ListColumnsLayout columnsLayout = ListColumnsLayout.from(rows);
@@ -70,11 +70,16 @@ class ListModulesCommand implements Seed4JCommand, Callable<Integer> {
     return Comparator.comparing(moduleResource -> moduleResource.slug().get());
   }
 
-  private static ListModuleRow toRow(Seed4JModuleResource moduleResource, Set<String> visibleModuleSlugs) {
+  private static ListModuleRow toRow(
+    Seed4JModuleResource moduleResource,
+    Set<String> visibleModuleSlugs,
+    Seed4JModulesResources modulesResources
+  ) {
     return new ListModuleRow(
       moduleResource.slug().get(),
       dependenciesText(moduleResource, visibleModuleSlugs),
-      moduleResource.apiDoc().operation().get()
+      moduleResource.apiDoc().operation().get(),
+      modulesResources.source(moduleResource.slug()).value()
     );
   }
 
@@ -105,24 +110,28 @@ class ListModulesCommand implements Seed4JCommand, Callable<Integer> {
 
   private static void printHeader(ListColumnsLayout columnsLayout) {
     System.out.printf(
-      "  %s%s%s%s%s%n",
+      "  %s%s%s%s%s%s%s%n",
       padRight("Module", columnsLayout.moduleWidth()),
       COLUMN_SEPARATOR,
       padRight("Dependencies", columnsLayout.dependenciesWidth()),
       COLUMN_SEPARATOR,
-      "Description"
+      padRight("Description", columnsLayout.descriptionWidth()),
+      COLUMN_SEPARATOR,
+      "Source"
     );
   }
 
   private static void printRow(ListModuleRow row, ListColumnsLayout columnsLayout) {
     List<String> wrappedDependencies = wrapDependencies(row.dependencies(), columnsLayout.dependenciesWidth());
     System.out.printf(
-      "  %s%s%s%s%s%n",
+      "  %s%s%s%s%s%s%s%n",
       padRight(row.module(), columnsLayout.moduleWidth()),
       COLUMN_SEPARATOR,
       padRight(wrappedDependencies.getFirst(), columnsLayout.dependenciesWidth()),
       COLUMN_SEPARATOR,
-      row.description()
+      padRight(row.description(), columnsLayout.descriptionWidth()),
+      COLUMN_SEPARATOR,
+      row.source()
     );
 
     for (int index = 1; index < wrappedDependencies.size(); index++) {
@@ -189,9 +198,9 @@ class ListModulesCommand implements Seed4JCommand, Callable<Integer> {
     return value + " ".repeat(spaces);
   }
 
-  private record ListModuleRow(String module, String dependencies, String description) {}
+  private record ListModuleRow(String module, String dependencies, String description, String source) {}
 
-  private record ListColumnsLayout(int moduleWidth, int dependenciesWidth) {
+  private record ListColumnsLayout(int moduleWidth, int dependenciesWidth, int descriptionWidth) {
     private static ListColumnsLayout from(List<ListModuleRow> rows) {
       int moduleWidth = Math.max("Module".length(), rows.stream().map(ListModuleRow::module).mapToInt(String::length).max().orElse(0));
       int dependenciesNaturalWidth = Math.max(
@@ -199,8 +208,12 @@ class ListModulesCommand implements Seed4JCommand, Callable<Integer> {
         rows.stream().map(ListModuleRow::dependencies).mapToInt(String::length).max().orElse(0)
       );
       int dependenciesWidth = Math.min(dependenciesNaturalWidth, MAX_DEPENDENCIES_COLUMN_WIDTH);
+      int descriptionWidth = Math.max(
+        "Description".length(),
+        rows.stream().map(ListModuleRow::description).mapToInt(String::length).max().orElse(0)
+      );
 
-      return new ListColumnsLayout(moduleWidth, dependenciesWidth);
+      return new ListColumnsLayout(moduleWidth, dependenciesWidth, descriptionWidth);
     }
   }
 }

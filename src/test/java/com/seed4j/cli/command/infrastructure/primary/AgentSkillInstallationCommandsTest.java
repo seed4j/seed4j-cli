@@ -1,6 +1,7 @@
 package com.seed4j.cli.command.infrastructure.primary;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import com.seed4j.cli.UnitTest;
 import com.seed4j.cli.command.application.AgentSkillInstallApplicationService;
@@ -12,6 +13,7 @@ import com.seed4j.cli.command.domain.AgentSkillInstallationResult;
 import com.seed4j.cli.command.domain.AgentSkillInstallationScope;
 import com.seed4j.cli.command.domain.AgentSkillInstallationStatus;
 import com.seed4j.cli.command.domain.AgentSkillInstaller;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -136,7 +138,8 @@ class AgentSkillInstallationCommandsTest {
       versionProvider,
       new com.seed4j.cli.command.application.DistributionMetadataApplicationService(
         com.seed4j.cli.command.domain.distribution.DistributionMetadata::stable
-      )
+      ),
+      mock(LazySeed4JEngine.class)
     );
     return new CommandLine(factory.buildCommandSpec());
   }

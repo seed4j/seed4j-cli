@@ -1,10 +1,17 @@
 package com.seed4j.cli.command.infrastructure.secondary;
 
+import static com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngineFixture.lazyEngine;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.seed4j.api.Seed4JModuleFactory;
+import com.seed4j.api.resource.Seed4JModulePropertiesDefinition;
+import com.seed4j.api.resource.Seed4JModulePropertyDefinition;
+import com.seed4j.api.resource.Seed4JModuleRank;
+import com.seed4j.api.resource.Seed4JModuleResource;
+import com.seed4j.api.resource.Seed4JModuleSlugFactory;
 import com.seed4j.cli.UnitTest;
 import com.seed4j.cli.command.domain.distribution.DistributionIdentity;
 import com.seed4j.cli.command.domain.distribution.DistributionMetadata;
@@ -18,15 +25,10 @@ import com.seed4j.cli.command.domain.moduleset.ModuleSetModule;
 import com.seed4j.cli.command.domain.moduleset.ModuleSetPropertyDefaultValue;
 import com.seed4j.cli.command.domain.moduleset.ModuleSetPropertyDescription;
 import com.seed4j.cli.command.domain.moduleset.ModuleSetPropertyType;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
-import com.seed4j.module.domain.Seed4JModuleFactory;
-import com.seed4j.module.domain.resource.Seed4JHiddenModules;
-import com.seed4j.module.domain.resource.Seed4JModulePropertiesDefinition;
-import com.seed4j.module.domain.resource.Seed4JModulePropertyDefinition;
-import com.seed4j.module.domain.resource.Seed4JModuleRank;
-import com.seed4j.module.domain.resource.Seed4JModuleResource;
-import com.seed4j.module.domain.resource.Seed4JModuleSlugFactory;
-import com.seed4j.module.domain.resource.Seed4JModulesResources;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
+import com.seed4j.engine.Seed4JEngine;
+import com.seed4j.engine.catalog.Seed4JHiddenModules;
+import com.seed4j.engine.catalog.Seed4JModulesResources;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -43,7 +45,7 @@ class Seed4JModuleSetCatalogTest {
       .description("Runtime execution mode")
       .defaultValue("standard")
       .build();
-    Seed4JModulesApplicationService modules = modulesWith(property);
+    LazySeed4JEngine modules = modulesWith(property);
     Seed4JModuleSetCatalog catalog = new Seed4JModuleSetCatalog(modules, DistributionMetadata::stable);
 
     List<ModuleSetModule> catalogModules = catalog.modules();
@@ -66,7 +68,7 @@ class Seed4JModuleSetCatalogTest {
     Seed4JModulePropertyDefinition property = Seed4JModulePropertyDefinition.optionalBooleanProperty("featureEnabled")
       .defaultValue(literal)
       .build();
-    Seed4JModulesApplicationService modules = modulesWith(property);
+    LazySeed4JEngine modules = modulesWith(property);
     Seed4JModuleSetCatalog catalog = new Seed4JModuleSetCatalog(modules, DistributionMetadata::stable);
 
     List<ModuleSetModule> catalogModules = catalog.modules();
@@ -90,7 +92,7 @@ class Seed4JModuleSetCatalogTest {
     Seed4JModulePropertyDefinition property = Seed4JModulePropertyDefinition.optionalBooleanProperty("featureEnabled")
       .defaultValue("yes")
       .build();
-    Seed4JModulesApplicationService modules = modulesWith(property);
+    LazySeed4JEngine modules = modulesWith(property);
     Seed4JModuleSetCatalog catalog = new Seed4JModuleSetCatalog(modules, DistributionMetadata::stable);
 
     assertThatThrownBy(catalog::modules)
@@ -102,7 +104,7 @@ class Seed4JModuleSetCatalogTest {
   void shouldRejectConflictingPropertyTypesAcrossExternalResources() {
     Seed4JModulePropertyDefinition stringProperty = Seed4JModulePropertyDefinition.optionalStringProperty("shared").build();
     Seed4JModulePropertyDefinition integerProperty = Seed4JModulePropertyDefinition.optionalIntegerProperty("shared").build();
-    Seed4JModulesApplicationService modules = modulesWith(
+    LazySeed4JEngine modules = modulesWith(
       module(TestModuleSlug.STRING_PROPERTY, stringProperty),
       module(TestModuleSlug.INTEGER_PROPERTY, integerProperty)
     );
@@ -116,7 +118,7 @@ class Seed4JModuleSetCatalogTest {
   @Test
   void shouldOmitUnavailableModuleFromExperimentalCatalog() {
     Seed4JModulePropertyDefinition property = Seed4JModulePropertyDefinition.optionalStringProperty("shared").build();
-    Seed4JModulesApplicationService modules = modulesWith(
+    LazySeed4JEngine modules = modulesWith(
       module(TestModuleSlug.STRING_PROPERTY, property),
       module(TestModuleSlug.SEED4J_EXTENSION, property)
     );
@@ -137,7 +139,7 @@ class Seed4JModuleSetCatalogTest {
       .containsExactly("string-property");
   }
 
-  private static Seed4JModulesApplicationService modulesWith(Seed4JModulePropertyDefinition property) {
+  private static LazySeed4JEngine modulesWith(Seed4JModulePropertyDefinition property) {
     return modulesWith(module(TestModuleSlug.BOOLEAN_DEFAULT, property));
   }
 
@@ -152,9 +154,11 @@ class Seed4JModuleSetCatalogTest {
       .factory(noOpFactory);
   }
 
-  private static Seed4JModulesApplicationService modulesWith(Seed4JModuleResource... resources) {
-    Seed4JModulesApplicationService modules = mock(Seed4JModulesApplicationService.class);
-    when(modules.resources()).thenReturn(new Seed4JModulesResources(List.of(resources), new Seed4JHiddenModules(List.of(), List.of())));
+  private static LazySeed4JEngine modulesWith(Seed4JModuleResource... resources) {
+    Seed4JEngine seed4JEngine = mock(Seed4JEngine.class);
+    LazySeed4JEngine modules = lazyEngine(seed4JEngine);
+    Seed4JModulesResources modulesResources = new Seed4JModulesResources(List.of(resources), new Seed4JHiddenModules(List.of(), List.of()));
+    when(seed4JEngine.modules()).thenReturn(modulesResources);
     return modules;
   }
 

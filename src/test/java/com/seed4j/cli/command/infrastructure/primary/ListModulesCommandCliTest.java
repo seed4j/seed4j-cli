@@ -4,8 +4,7 @@ import static com.seed4j.cli.command.infrastructure.primary.CliFixture.commandLi
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.seed4j.cli.IntegrationTest;
-import com.seed4j.history.infrastructure.primary.JavaProjectHistories;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
+import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,16 +16,13 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 class ListModulesCommandCliTest {
 
   @Autowired
-  private JavaProjectHistories projects;
-
-  @Autowired
-  private Seed4JModulesApplicationService modules;
+  private LazySeed4JEngine modules;
 
   @Test
   void shouldRenderTypedDependenciesWhenModuleHasDependencies(CapturedOutput output) {
     String[] args = { "list" };
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isZero();
     assertThat(output).containsPattern("(?m)^\\s{2}\\S+\\s{2,}(?:module|feature):\\S+.*\\s{2,}.+$");
@@ -36,19 +32,31 @@ class ListModulesCommandCliTest {
   void shouldShowDependenciesColumnWithFallbackForListOutput(CapturedOutput output) {
     String[] args = { "list" };
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isZero();
     assertThat(output)
-      .containsPattern("(?m)^\\s{2}Module\\s{2,}Dependencies\\s{2,}Description\\s*$")
-      .containsPattern("(?m)^\\s{2}init\\s{2,}-\\s{2,}Init project\\s*$");
+      .containsPattern("(?m)^\\s{2}Module\\s{2,}Dependencies\\s{2,}Description\\s{2,}")
+      .containsPattern("(?m)^\\s{2}init\\s{2,}-\\s{2,}Init project\\s{2,}");
+  }
+
+  @Test
+  void shouldShowTheSourceOfEachModule(CapturedOutput output) {
+    String[] args = { "list" };
+
+    int exitCode = commandLine(modules).execute(args);
+
+    assertThat(exitCode).isZero();
+    assertThat(output)
+      .containsPattern("(?m)^\\s{2}Module\\s{2,}Dependencies\\s{2,}Description\\s{2,}Source$")
+      .containsPattern("(?m)^\\s{2}init\\s{2,}-\\s{2,}Init project\\s{2,}\\S*seed4j-core-modules\\S*$");
   }
 
   @Test
   void shouldListModules(CapturedOutput output) {
     String[] args = { "list" };
 
-    int exitCode = commandLine(modules, projects).execute(args);
+    int exitCode = commandLine(modules).execute(args);
 
     assertThat(exitCode).isZero();
     assertThat(output)

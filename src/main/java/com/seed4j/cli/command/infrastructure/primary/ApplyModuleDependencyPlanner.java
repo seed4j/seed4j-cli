@@ -1,12 +1,12 @@
 package com.seed4j.cli.command.infrastructure.primary;
 
-import com.seed4j.history.infrastructure.primary.ProjectHistorySummary;
-import com.seed4j.module.application.Seed4JModulesApplicationService;
-import com.seed4j.module.domain.Seed4JSlug;
-import com.seed4j.module.domain.landscape.Seed4JLandscape;
-import com.seed4j.module.domain.landscape.Seed4JLandscapeDependency;
-import com.seed4j.module.domain.resource.Seed4JModuleResource;
-import com.seed4j.module.domain.resource.Seed4JModulesResources;
+import com.seed4j.api.Seed4JSlug;
+import com.seed4j.api.moduledependency.Seed4JLandscapeDependency;
+import com.seed4j.api.resource.Seed4JModuleResource;
+import com.seed4j.engine.Seed4JEngine;
+import com.seed4j.engine.catalog.Seed4JModulesGraph;
+import com.seed4j.engine.catalog.Seed4JModulesResources;
+import com.seed4j.engine.history.ProjectHistorySummary;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -19,10 +19,10 @@ import java.util.stream.Collectors;
 
 class ApplyModuleDependencyPlanner {
 
-  ApplyModuleDependencyPlan plan(Seed4JModuleResource module, Seed4JModulesApplicationService modules, ProjectHistorySummary history) {
-    DependencyPlanningContext context = DependencyPlanningContext.from(modules.resources(), history);
+  ApplyModuleDependencyPlan plan(Seed4JModuleResource module, Seed4JEngine engine, ProjectHistorySummary history) {
+    DependencyPlanningContext context = DependencyPlanningContext.from(engine.modules(), history);
     DependencyDiscoveryProgress progress = discoverDependencies(module, context, DependencyDiscoveryProgress.empty());
-    List<ApplyModuleDependencyPlanLine> lines = orderedDependencies(progress.dependencies(), modules.landscape())
+    List<ApplyModuleDependencyPlanLine> lines = orderedDependencies(progress.dependencies(), engine.graph())
       .stream()
       .map(dependency -> toPlanLine(dependency, context))
       .toList();
@@ -82,13 +82,13 @@ class ApplyModuleDependencyPlanner {
 
   private static List<Seed4JLandscapeDependency> orderedDependencies(
     Set<Seed4JLandscapeDependency> dependencies,
-    Seed4JLandscape landscape
+    Seed4JModulesGraph graph
   ) {
     Map<Seed4JSlug, Seed4JLandscapeDependency> dependenciesBySlug = dependencies
       .stream()
       .collect(Collectors.toMap(Seed4JLandscapeDependency::slug, Function.identity()));
 
-    return landscape
+    return graph
       .levels()
       .stream()
       .flatMap(level -> level.slugs().filter(dependenciesBySlug::containsKey).sorted().map(dependenciesBySlug::get))

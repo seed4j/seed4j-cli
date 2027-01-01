@@ -2,8 +2,8 @@ package com.seed4j.cli.command.infrastructure.primary;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.seed4j.api.resource.Seed4JModulePropertyDefinition;
 import com.seed4j.cli.UnitTest;
-import com.seed4j.module.domain.resource.Seed4JModulePropertyDefinition;
 import org.junit.jupiter.api.Test;
 
 @UnitTest

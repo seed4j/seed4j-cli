@@ -101,11 +101,50 @@ A typical workflow to initialize a new project might look like:
 
 After this basic setup, you can add more specific modules based on your project requirements. The [apply reference](Commands.md#apply-a-module) explains dependency planning, parameter reuse, `--plan`, and blocking exit behavior.
 
+## Use an extension
+
+An extension is a Maven artifact adding your own modules. To create one and use it with the official modules:
+
+1. Generate the extension project (see `seed4j apply seed4j-extension --help` for its options):
+
+   ```bash
+   seed4j apply seed4j-extension --project-path my-extension
+   ```
+
+2. Build it and install it in your local Maven repository:
+
+   ```bash
+   cd my-extension
+   ./mvnw install
+   ```
+
+3. Declare the official modules and your extension in `~/.config/seed4j-cli/config.yml`, using the Seed4J engine
+   version printed by `seed4j --version` and the coordinate of your extension:
+
+   ```yaml
+   seed4j:
+     sources:
+       - coordinate: com.seed4j:seed4j-core-modules:3.0.0
+       - coordinate: com.mycompany:my-extension:0.0.1-SNAPSHOT
+   ```
+
+4. Check that its modules are listed, with the extension in the `Source` column:
+
+   ```bash
+   seed4j list
+   ```
+
+5. Later, see whether newer versions of your sources can be used:
+
+   ```bash
+   seed4j sources
+   ```
+
+The [module sources reference](Commands.md#module-sources) describes the source entries and how they are resolved.
+
 ## Update an installation that used a runtime extension
 
 Set `seed4j.runtime.mode: standard` in `~/.config/seed4j-cli/config.yml` and run `seed4j list`. The CLI preserves your
 previously installed JAR, metadata and cache. `seed4j extension --help` explains the retirement of the old commands.
 
-On stable, run `seed4j apply seed4j-extension --help` to see how to generate an extension project. Adoption of custom
-extensions through Maven coordinates is tracked by [Seed4J #14926](https://github.com/seed4j/seed4j/issues/14926) and
-[Seed4J CLI #6](https://github.com/seed4j/seed4j-cli/issues/6).
+Extensions are now declared as module sources: follow [Use an extension](#use-an-extension).
