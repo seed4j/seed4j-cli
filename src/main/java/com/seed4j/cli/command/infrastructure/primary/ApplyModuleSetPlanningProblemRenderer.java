@@ -37,7 +37,7 @@ final class ApplyModuleSetPlanningProblemRenderer {
     return output.append('\n').toString();
   }
 
-  private static String problemText(ModuleSetPlanningProblem problem) {
+  static String problemText(ModuleSetPlanningProblem problem) {
     return switch (problem) {
       case DuplicateRequestedModuleSetModules duplicateModules -> duplicateModules(duplicateModules);
       case InvalidModuleSetProjectPath invalidPath -> invalidProjectPath(invalidPath);
@@ -47,6 +47,19 @@ final class ApplyModuleSetPlanningProblemRenderer {
       case ModuleSetPropertyConflicts propertyConflicts -> propertyConflicts(propertyConflicts);
       case ModuleSetHistoryParameterTypeMismatch mismatch -> historyMismatch(mismatch);
       case UnusedExplicitModuleSetParameters unusedParameters -> unusedParameters(unusedParameters);
+    };
+  }
+
+  static String problemCode(ModuleSetPlanningProblem problem) {
+    return switch (problem) {
+      case DuplicateRequestedModuleSetModules _ -> "duplicate_requested_modules";
+      case InvalidModuleSetProjectPath _ -> "invalid_project_path";
+      case ModuleSetExecutionOrderMismatch _ -> "execution_order_mismatch";
+      case UnknownRequestedModuleSetModules _ -> "unknown_requested_modules";
+      case UnavailableRequestedModuleSetModules _ -> "unavailable_requested_modules";
+      case ModuleSetPropertyConflicts _ -> "property_conflicts";
+      case ModuleSetHistoryParameterTypeMismatch _ -> "history_parameter_type_mismatch";
+      case UnusedExplicitModuleSetParameters _ -> "unused_explicit_parameters";
     };
   }
 

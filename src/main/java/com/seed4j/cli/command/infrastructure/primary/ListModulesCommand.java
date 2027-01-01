@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import picocli.CommandLine.ExitCode;
 import picocli.CommandLine.Model.CommandSpec;
+import picocli.CommandLine.Model.OptionSpec;
 
 @Component
 class ListModulesCommand implements Seed4JCommand, Callable<Integer> {
@@ -31,8 +32,13 @@ class ListModulesCommand implements Seed4JCommand, Callable<Integer> {
 
   @Override
   public CommandSpec spec() {
-    CommandSpec spec = CommandSpec.wrapWithoutInspection(this).name("list");
+    OptionSpec jsonOption = new JsonOutputOptionSpecFactory().create(
+      "Print the module list as JSON on stdout (stable schema, see schemaVersion)"
+    );
+    Callable<Integer> invocation = () -> list(CommandOutputFormat.from(jsonOption.getValue()));
+    CommandSpec spec = CommandSpec.wrapWithoutInspection(invocation).name("list");
     spec.usageMessage().description("List available seed4j modules and their dependencies");
+    spec.addOption(jsonOption);
 
     return spec;
   }
@@ -44,6 +50,10 @@ class ListModulesCommand implements Seed4JCommand, Callable<Integer> {
 
   @Override
   public Integer call() {
+    return list(CommandOutputFormat.TEXT);
+  }
+
+  private Integer list(CommandOutputFormat outputFormat) {
     Seed4JModulesResources modulesResources = modules.resources();
     List<Seed4JModuleResource> sortedModules = modulesResources
       .stream()
@@ -54,6 +64,11 @@ class ListModulesCommand implements Seed4JCommand, Callable<Integer> {
       .stream()
       .map(moduleResource -> moduleResource.slug().get())
       .collect(Collectors.toUnmodifiableSet());
+    if (outputFormat.json()) {
+      System.out.print(new ListModulesJsonRenderer().render(sortedModules, visibleModuleSlugs));
+      return ExitCode.OK;
+    }
+
     List<ListModuleRow> rows = sortedModules
       .stream()
       .map(moduleResource -> toRow(moduleResource, visibleModuleSlugs))

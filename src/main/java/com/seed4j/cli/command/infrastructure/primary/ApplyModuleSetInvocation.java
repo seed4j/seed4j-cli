@@ -33,6 +33,7 @@ final class ApplyModuleSetInvocation implements Callable<Integer> {
   private static final String PROJECT_PATH_OPTION = ProjectPathOptionSpecFactory.OPTION_NAME;
   private static final String COMMIT_OPTION = "--commit";
   private static final String PLAN_OPTION = "--plan";
+  private static final String JSON_OPTION = JsonOutputOptionSpecFactory.OPTION_NAME;
 
   private final ModuleSetPlanningApplicationService planning;
   private final ModuleSetExecutionApplicationService execution;
@@ -69,6 +70,11 @@ final class ApplyModuleSetInvocation implements Callable<Integer> {
         .type(Boolean.class)
         .build()
     );
+    spec.addOption(
+      new JsonOutputOptionSpecFactory().create(
+        "With --plan, print the plan as JSON on stdout, valid or not (stable schema, see schemaVersion)"
+      )
+    );
     addModulePropertyOptions(spec);
 
     return spec;
@@ -93,7 +99,25 @@ final class ApplyModuleSetInvocation implements Callable<Integer> {
       printError("Missing required parameter: '<module-slug>...'\nNo changes were applied.\n");
       return ExitCode.USAGE;
     }
+    if (outputFormat().json() && executionRequested()) {
+      printError(
+        "--json is only supported with --plan. Run `seed4j apply-set <module-slug>... --plan --json` to inspect the plan as JSON.\nNo changes were applied.\n"
+      );
+      return ExitCode.USAGE;
+    }
     return planAndRun();
+  }
+
+  private CommandOutputFormat outputFormat() {
+    return CommandOutputFormat.from(commandSpec.findOption(JSON_OPTION).getValue());
+  }
+
+  private boolean executionRequested() {
+    return !planOnly();
+  }
+
+  private boolean planOnly() {
+    return Boolean.TRUE.equals(commandSpec.findOption(PLAN_OPTION).getValue());
   }
 
   private int planAndRun() {
@@ -108,6 +132,10 @@ final class ApplyModuleSetInvocation implements Callable<Integer> {
   }
 
   private int run(ModuleSetPlan plan) {
+    if (outputFormat().json()) {
+      printOutput(new ApplyModuleSetPlanJsonRenderer().render(plan));
+      return plan.valid() ? ExitCode.OK : ExitCode.USAGE;
+    }
     for (ModuleSetPlanningProblem problem : plan.problems()) {
       if (problem instanceof UnavailableRequestedModuleSetModules) {
         printError(new ApplyModuleSetPlanningProblemRenderer().problems(List.of(problem)));
@@ -119,9 +147,8 @@ final class ApplyModuleSetInvocation implements Callable<Integer> {
       return ExitCode.USAGE;
     }
 
-    boolean planOnly = Boolean.TRUE.equals(commandSpec.findOption(PLAN_OPTION).getValue());
     ApplyModuleSetWarningRenderer warningRenderer = new ApplyModuleSetWarningRenderer();
-    if (planOnly) {
+    if (planOnly()) {
       printError(warningRenderer.planning(plan));
       printOutput(new ApplyModuleSetPlanRenderer().render(plan));
       return ExitCode.OK;

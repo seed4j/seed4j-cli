@@ -15,6 +15,7 @@ import com.seed4j.cli.command.domain.distribution.Seed4JModuleAvailability;
 import com.seed4j.cli.command.domain.distribution.Seed4JUpstreamCommit;
 import com.seed4j.module.application.Seed4JModulesApplicationService;
 import com.seed4j.module.domain.Seed4JModuleFactory;
+import com.seed4j.module.domain.resource.Seed4JFeatureSlugFactory;
 import com.seed4j.module.domain.resource.Seed4JHiddenModules;
 import com.seed4j.module.domain.resource.Seed4JModuleOrganization;
 import com.seed4j.module.domain.resource.Seed4JModuleRank;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import picocli.CommandLine;
 
 @ExtendWith(OutputCaptureExtension.class)
 @UnitTest
@@ -112,6 +114,75 @@ class ListModulesCommandTest {
 
     assertThat(exitCode).isZero();
     assertThat(output.getOut()).contains("Available seed4j modules (1):").contains("visible-module").doesNotContain("seed4j-extension");
+  }
+
+  @Test
+  void shouldRenderModulesAsJsonWithTypedDependenciesAndProvidedFeature(CapturedOutput output) {
+    Seed4JModulesApplicationService modules = mock(Seed4JModulesApplicationService.class);
+    when(modules.resources()).thenReturn(resourcesWithFeatureAndHiddenDependencies());
+    ListModulesCommand command = new ListModulesCommand(modules, stableDistribution());
+
+    int exitCode = new CommandLine(command.spec()).execute("--json");
+
+    assertThat(exitCode).isZero();
+    assertThat(output.getOut()).isEqualTo(
+      """
+      {
+        "schemaVersion" : 1,
+        "modules" : [ {
+          "slug" : "consumer",
+          "description" : "Consumer description",
+          "feature" : null,
+          "dependencies" : [ {
+            "type" : "module",
+            "slug" : "provider",
+            "hidden" : false
+          }, {
+            "type" : "module",
+            "slug" : "missing-module",
+            "hidden" : true
+          }, {
+            "type" : "feature",
+            "slug" : "test-feature",
+            "hidden" : false
+          } ]
+        }, {
+          "slug" : "provider",
+          "description" : "Provider description",
+          "feature" : "test-feature",
+          "dependencies" : [ ]
+        } ]
+      }
+      """
+    );
+  }
+
+  private static Seed4JModulesResources resourcesWithFeatureAndHiddenDependencies() {
+    Seed4JModuleResource consumer = module(
+      TestModuleSlug.CONSUMER,
+      "Consumer description",
+      Seed4JModuleOrganization.builder()
+        .addDependency(TestModuleSlug.PROVIDER)
+        .addDependency(TestModuleSlug.MISSING_MODULE)
+        .addDependency(TestFeatureSlug.TEST_FEATURE)
+        .build()
+    );
+    Seed4JModuleResource provider = module(
+      TestModuleSlug.PROVIDER,
+      "Provider description",
+      Seed4JModuleOrganization.builder().feature(TestFeatureSlug.TEST_FEATURE).build()
+    );
+
+    return new Seed4JModulesResources(List.of(provider, consumer), new Seed4JHiddenModules(List.of(), List.of()));
+  }
+
+  private enum TestFeatureSlug implements Seed4JFeatureSlugFactory {
+    TEST_FEATURE;
+
+    @Override
+    public String get() {
+      return "test-feature";
+    }
   }
 
   private static DistributionMetadataApplicationService experimentalDistribution() {

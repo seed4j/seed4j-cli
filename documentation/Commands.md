@@ -11,6 +11,7 @@ This document provides an overview of the Seed4J CLI commands available in this 
   - [List Available Modules](#list-available-modules)
   - [Apply a Module](#apply-a-module)
   - [Apply a Module Set](#apply-a-module-set)
+  - [JSON Output](#json-output)
   - [Bash Completion](#bash-completion)
   - [Install the Agent Skill](#install-the-agent-skill)
   - [Former Runtime Extension Commands](#former-runtime-extension-commands)
@@ -92,6 +93,8 @@ This command displays all available modules using three columns:
 When a module has no dependencies, `Dependencies` displays `-`.
 
 When a `module:<slug>` dependency target is not visible in the current catalog, the token is marked with ` (hidden)`.
+
+Add `--json` to get the same catalog as JSON, see [JSON Output](#json-output).
 
 `Dependencies` column rendering rules:
 
@@ -489,8 +492,89 @@ Exit codes are stable for scripts and agents:
 
 `apply-set` is stricter than the existing single-module plan. `seed4j apply <module> --plan` remains informational and
 returns 0 with pending dependencies or parameters, while `seed4j apply-set ... --plan` returns 2 whenever the combined
-plan is not ready. Existing `seed4j apply <module>` behavior is unchanged. Presets, JSON output, parallel execution,
-automatic dependency/provider selection, and rollback remain outside this command.
+plan is not ready. Existing `seed4j apply <module>` behavior is unchanged. Presets, parallel execution, automatic
+dependency/provider selection, and rollback remain outside this command. `--plan --json` prints the plan as JSON, see
+[JSON Output](#json-output).
+
+### JSON Output
+
+The commands below accept `--json`. They then print one JSON document on `stdout` instead of the text output, so a
+script or an agent can read the result without parsing text.
+
+Every document starts with `schemaVersion` (currently `1`). Within a schema version, fields are only added, never
+renamed or removed, and enumerated values are lowercase snake case. Optional values are always present and set to `null`
+when absent. Usage errors detected by the argument parser and unexpected failures keep their text diagnostic on
+`stderr`.
+
+#### `seed4j list --json`
+
+```json
+{
+  "schemaVersion": 1,
+  "modules": [
+    {
+      "slug": "sonarqube-java-backend",
+      "description": "Add Sonar configuration for Java Backend to inspect code quality",
+      "feature": null,
+      "dependencies": [
+        { "type": "feature", "slug": "java-build-tool", "hidden": false },
+        { "type": "feature", "slug": "code-coverage-java", "hidden": false }
+      ]
+    }
+  ]
+}
+```
+
+- `feature`: the feature this module provides (for example `jacoco` provides `code-coverage-java`), or `null`
+- `dependencies[].type`: `module` or `feature`
+- `dependencies[].hidden`: `true` when a module dependency is not visible in the current catalog
+
+#### `seed4j apply-set <module-slug>... --plan --json`
+
+`--json` is read-only: without `--plan`, `apply-set` rejects it with exit code `2` before planning or applying anything,
+because execution output stays text-only. Exit codes are the same as for the text plan: `0` for a valid plan and `2` for
+an invalid one. An invalid plan is still printed as JSON on `stdout`, and `stderr` stays empty. The dirty worktree warning
+goes into `warnings` instead of `stderr`.
+
+```json
+{
+  "schemaVersion": 1,
+  "valid": true,
+  "projectPath": ".",
+  "requestedModules": ["init", "maven-java"],
+  "executionOrder": [
+    { "module": "init", "reapplied": false },
+    { "module": "maven-java", "reapplied": false }
+  ],
+  "commitMode": "enabled",
+  "detailedPlanning": "evaluated",
+  "dependencies": [
+    {
+      "type": "module",
+      "slug": "init",
+      "status": "satisfied_by_requested_module",
+      "provider": "init",
+      "candidates": [],
+      "requiredBy": ["maven-java"]
+    }
+  ],
+  "parameters": [{ "key": "projectName", "value": "Sample application", "source": "explicit", "cliOption": "--project-name" }],
+  "missingRequiredParameters": [],
+  "problems": [],
+  "warnings": []
+}
+```
+
+- `commitMode`: `enabled` or `disabled`
+- `detailedPlanning`: `evaluated` or `not_evaluated`; when `not_evaluated`, `dependencies` and `parameters` were not
+  computed
+- `dependencies[].status`: `satisfied_by_history`, `satisfied_by_requested_module` or `missing`
+- `parameters[].value`: keeps its JSON type (string, number or boolean)
+- `parameters[].source`: `explicit`, `project_history` or `default`
+- `problems[]` and `warnings[]`: a stable `code` and the human-readable `message` printed in text mode. Problem codes are
+  `duplicate_requested_modules`, `unknown_requested_modules`, `unavailable_requested_modules`, `invalid_project_path`,
+  `execution_order_mismatch`, `property_conflicts`, `history_parameter_type_mismatch` and `unused_explicit_parameters`.
+  The only warning code is `dirty_git_worktree`.
 
 ### Bash Completion
 
@@ -617,6 +701,7 @@ Most commands accept additional options and parameters:
 - `--[no-]commit`: Initializes Git if needed and commits generated changes (defaults to true). `--no-commit` skips both Git
   initialization and commit.
 - `--plan`: Prints resolved module parameters and their value sources without applying changes.
+- `--json`: Prints the result as JSON on `stdout` for the commands that support it. See [JSON Output](#json-output).
 - `--project-name=<projectname>`: The full project name (required for some modules)
 - `--base-name=<basename>`: The project's short name, used for naming files and classes (only letters and numbers allowed)
 - `--package-name=<packagename>`: The base Java package (required for Java projects)
