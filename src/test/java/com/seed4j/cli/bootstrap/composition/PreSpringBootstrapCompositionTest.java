@@ -27,7 +27,7 @@ class PreSpringBootstrapCompositionTest {
       int exitCode = runner.exitCodeFor(new String[] { "--version" });
 
       assertThat(exitCode).isZero();
-      assertThat(outputCaptor.getStandardError()).doesNotContain("Falling back");
+      assertThat(outputCaptor.getStandardError()).isEmpty();
       assertThat(outputCaptor.getStandardOutput())
         .contains("Seed4J CLI v")
         .contains("Seed4J version:")

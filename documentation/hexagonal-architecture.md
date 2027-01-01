@@ -137,10 +137,10 @@ A secondary adapter must not call its own bounded context's application layer. I
 ### Engine bootstrap and project history
 
 The pre-Spring bootstrap reads the configured runtime mode from the user YAML, lets the bootstrap domain
-(`ConfiguredRuntimeMode`) decide whether that mode is supported, then starts the CLI in the same JVM. Spring Boot discovers
-the Seed4J engine through auto-configuration. The engine exposes its catalog from the packaged core modules. Commands read applied modules and latest properties from
-`JavaProjectHistories`. Applying a module lets the engine persist the action and handle Git according to the command
-options.
+(`ConfiguredRuntimeMode`) decide whether that mode is supported, then starts the CLI in the same JVM. Spring Boot
+discovers the Seed4J engine through auto-configuration. The engine exposes its catalog from the packaged core modules.
+Commands read applied modules and latest properties from `JavaProjectHistories`. Applying a module lets the engine
+persist the action and handle Git according to the command options.
 
 ### Module-set planning and execution flow
 
