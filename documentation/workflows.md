@@ -118,8 +118,8 @@ An extension is a Maven artifact adding your own modules. To create one and use 
    ./mvnw install
    ```
 
-3. Declare the official modules and your extension in `~/.config/seed4j-cli/config.yml`, using the Seed4J version
-   printed by `seed4j --version` and the coordinate of your extension:
+3. Declare the official modules and your extension in `~/.config/seed4j-cli/config.yml`, using the Seed4J engine
+   version printed by `seed4j --version` and the coordinate of your extension:
 
    ```yaml
    seed4j:

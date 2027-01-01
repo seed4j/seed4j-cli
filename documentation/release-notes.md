@@ -3,7 +3,7 @@
 ## Seed4J 3.0 engine and module sources
 
 Seed4J CLI runs on the Seed4J 3.0 engine and no longer ships the official modules: it reads them from module sources,
-by default `com.seed4j:seed4j-core-modules` in the Seed4J version printed by `seed4j --version`, resolved from Maven
+by default `com.seed4j:seed4j-core-modules` in the Seed4J engine version printed by `seed4j --version`, resolved from Maven
 Central on first use. Declare extensions, or another version of the official modules, with `seed4j.sources` in
 `~/.config/seed4j-cli/config.yml` (see [Module Sources](Commands.md#module-sources)).
 

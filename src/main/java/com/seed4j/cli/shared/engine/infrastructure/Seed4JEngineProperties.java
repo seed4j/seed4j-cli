@@ -1,6 +1,7 @@
 package com.seed4j.cli.shared.engine.infrastructure;
 
 import com.seed4j.engine.Seed4JDeclaredSource;
+import com.seed4j.engine.Seed4JSourceException;
 import com.seed4j.engine.Seed4JSourcesResolution;
 import com.seed4j.engine.catalog.Seed4JHiddenModules;
 import java.nio.file.Path;
@@ -57,7 +58,7 @@ record Seed4JEngineProperties(
     private static Seed4JDeclaredSource coordinate(String coordinate) {
       try {
         return Seed4JDeclaredSource.coordinate(coordinate);
-      } catch (RuntimeException e) {
+      } catch (Seed4JSourceException e) {
         throw new Seed4JSourcesUnavailableException(e);
       }
     }

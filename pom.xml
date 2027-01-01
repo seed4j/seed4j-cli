@@ -96,7 +96,7 @@
     <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
     <checkstyle.version>14.5.0</checkstyle.version>
     <jacoco.version>0.8.16</jacoco.version>
-    <jgit.version>7.8.1.202611041320-r</jgit.version>
+    <jgit.version>8.0.0.202612020050-r</jgit.version>
     <pitest-maven.version>1.30.2</pitest-maven.version>
     <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
     <properties-maven-plugin.version>1.5.0</properties-maven-plugin.version>

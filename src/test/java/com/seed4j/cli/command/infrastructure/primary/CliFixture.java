@@ -172,7 +172,7 @@ class CliFixture {
       new ModuleSetExecutionApplicationService(new Seed4JModuleSetModuleApplier(modules))
     );
     CompletionCommand completionCommand = new CompletionCommand(new BashCompletionCommand(bashCompletionInstallApplicationService));
-    Seed4JVersionProvider versionProvider = new Seed4JVersionProvider(projectCliVersion, projectSeed4JVersion, "3", distribution);
+    Seed4JVersionProvider versionProvider = new Seed4JVersionProvider(projectCliVersion, projectSeed4JVersion, distribution);
 
     Seed4JCommandsFactory seed4JCommandsFactory = new Seed4JCommandsFactory(
       List.of(

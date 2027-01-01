@@ -3,6 +3,7 @@ package com.seed4j.cli.shared.engine.infrastructure;
 import com.seed4j.cli.shared.error.domain.Assert;
 import com.seed4j.engine.Seed4JDeclaredSource;
 import com.seed4j.engine.Seed4JEngine;
+import com.seed4j.engine.Seed4JSourceException;
 import com.seed4j.engine.Seed4JSourcesResolution;
 import java.util.List;
 import java.util.Optional;
@@ -48,7 +49,7 @@ public class LazySeed4JEngine implements AutoCloseable {
     } catch (Seed4JSourcesUnavailableException e) {
       failure = e;
       throw e;
-    } catch (RuntimeException e) {
+    } catch (Seed4JSourceException e) {
       failure = new Seed4JSourcesUnavailableException(e);
       throw failure;
     }

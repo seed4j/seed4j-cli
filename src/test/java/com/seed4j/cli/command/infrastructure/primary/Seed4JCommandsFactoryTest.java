@@ -80,7 +80,7 @@ class Seed4JCommandsFactoryTest {
     );
     Seed4JCommandsFactory factory = new Seed4JCommandsFactory(
       List.of(),
-      new Seed4JVersionProvider("1", "2", "3", new DistributionMetadataApplicationService(() -> experimentalMetadata)),
+      new Seed4JVersionProvider("1", "2", new DistributionMetadataApplicationService(() -> experimentalMetadata)),
       new DistributionMetadataApplicationService(() -> experimentalMetadata),
       mock(LazySeed4JEngine.class)
     );
@@ -110,7 +110,7 @@ class Seed4JCommandsFactoryTest {
     DistributionMetadataApplicationService distribution = new DistributionMetadataApplicationService(() -> experimentalMetadata);
     Seed4JCommandsFactory factory = new Seed4JCommandsFactory(
       List.of(),
-      new Seed4JVersionProvider("3.0.0-experimental.4", "externally-overridden-version", "3", distribution),
+      new Seed4JVersionProvider("3.0.0-experimental.4", "externally-overridden-version", distribution),
       distribution,
       mock(LazySeed4JEngine.class)
     );
@@ -122,7 +122,7 @@ class Seed4JCommandsFactoryTest {
     assertThat(output)
       .contains("Seed4J CLI v3.0.0-experimental.4")
       .contains("Release channel: experimental")
-      .contains("Seed4J version: 2.2.1-main.20260907.055800.0123456789ab-SNAPSHOT")
+      .contains("Seed4J engine: v2.2.1-main.20260907.055800.0123456789ab-SNAPSHOT")
       .doesNotContain("externally-overridden-version")
       .contains("Seed4J upstream commit: " + upstreamCommit.value());
   }
@@ -134,7 +134,7 @@ class Seed4JCommandsFactoryTest {
     int exitCode = commandLine(modules, "9.9.9", "8.8.8").execute(args);
 
     assertThat(exitCode).isZero();
-    assertThat(output).contains("Seed4J CLI v9.9.9").contains("Seed4J version: 8.8.8");
+    assertThat(output).contains("Seed4J CLI v9.9.9").contains("Seed4J engine: v8.8.8");
   }
 
   @Test
@@ -146,7 +146,7 @@ class Seed4JCommandsFactoryTest {
     assertThat(exitCode).isZero();
     assertThat(output)
       .contains("Seed4J CLI vunknown")
-      .contains("Seed4J version: unknown")
+      .contains("Seed4J engine: vunknown")
       .contains("Runtime mode: standard")
       .doesNotContain("vnull")
       .doesNotContain("version: null")
@@ -163,7 +163,7 @@ class Seed4JCommandsFactoryTest {
     assertThat(exitCode).isZero();
     assertThat(output)
       .contains("Seed4J CLI v1")
-      .contains("Seed4J version: 2")
+      .contains("Seed4J engine: v2")
       .contains("Runtime mode: standard")
       .doesNotContain("Distribution ID")
       .doesNotContain("Distribution version");

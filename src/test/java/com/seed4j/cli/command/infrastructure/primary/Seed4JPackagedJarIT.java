@@ -111,7 +111,7 @@ class Seed4JPackagedJarIT {
 
     assertThat(result.exitCode()).withFailMessage(result.err()).isZero();
     assertThat(result.out()).contains(
-      "Seed4J version: " + version + System.lineSeparator() + "Seed4J API version: " + System.getProperty("seed4j-api.version"),
+      "Seed4J engine: v" + version + System.lineSeparator() + "Seed4J API: v" + System.getProperty("seed4j-api.version"),
       "Runtime mode: standard"
     );
     assertThat(seed4jLibraries).containsExactlyInAnyOrder(

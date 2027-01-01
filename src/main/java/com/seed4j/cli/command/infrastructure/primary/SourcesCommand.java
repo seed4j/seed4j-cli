@@ -4,14 +4,14 @@ import com.seed4j.cli.shared.engine.infrastructure.LazySeed4JEngine;
 import com.seed4j.cli.shared.engine.infrastructure.Seed4JSourcesUnavailableException;
 import com.seed4j.cli.shared.engine.infrastructure.SourceVersionsReader;
 import com.seed4j.engine.Seed4JDeclaredSource;
-import com.seed4j.engine.Seed4JDeclaredSource.LocalSource;
 import com.seed4j.engine.Seed4JDeclaredSource.MavenSource;
+import com.seed4j.engine.Seed4JSourceException;
 import com.seed4j.engine.Seed4JSourceVersions;
+import com.seed4j.engine.Seed4JSourceVersions.LocalSourceVersions;
+import com.seed4j.engine.Seed4JSourceVersions.MavenSourceVersions;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import picocli.CommandLine.ExitCode;
@@ -55,38 +55,32 @@ class SourcesCommand implements Seed4JCommand, Callable<Integer> {
       return FAILURE;
     }
 
-    Map<MavenSource, Seed4JSourceVersions> versions;
+    List<SourceRow> rows;
     try {
-      versions = reader
-        .read(sources, engine.resolution())
-        .stream()
-        .collect(Collectors.toMap(Seed4JSourceVersions::source, Function.identity(), (first, duplicate) -> first));
-    } catch (RuntimeException e) {
+      rows = reader.read(sources, engine.resolution()).stream().map(SourcesCommand::row).toList();
+    } catch (Seed4JSourceException e) {
       System.err.println("Cannot read the versions of the module sources: " + e.getMessage());
       return FAILURE;
     }
 
-    List<SourceRow> rows = sources
-      .stream()
-      .map(source -> row(source, versions))
-      .toList();
     print(rows);
 
     return ExitCode.OK;
   }
 
-  private static SourceRow row(Seed4JDeclaredSource source, Map<MavenSource, Seed4JSourceVersions> versions) {
-    return switch (source) {
-      case MavenSource maven -> mavenRow(maven, versions.get(maven));
-      case LocalSource local -> new SourceRow(local.location().toString(), "-", "-", "local");
+  private static SourceRow row(Seed4JSourceVersions versions) {
+    return switch (versions) {
+      case MavenSourceVersions maven -> mavenRow(maven);
+      case LocalSourceVersions local -> new SourceRow(local.source().location().toString(), "-", "-", "local");
     };
   }
 
-  private static SourceRow mavenRow(MavenSource source, Seed4JSourceVersions versions) {
+  private static SourceRow mavenRow(MavenSourceVersions versions) {
+    MavenSource source = versions.source();
     return new SourceRow(source.groupId() + ":" + source.artifactId(), versions.declared(), versions.latestCompatible(), status(versions));
   }
 
-  private static String status(Seed4JSourceVersions versions) {
+  private static String status(MavenSourceVersions versions) {
     if (versions.outdated()) {
       return "update available";
     }

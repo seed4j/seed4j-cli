@@ -66,7 +66,7 @@ seed4j --version
 This command displays:
 
 - Seed4J CLI version
-- Seed4J version
+- Seed4J engine version, also the default version of the official modules
 - Seed4J API version: a module source runs when it was built with a seed4j-api of the same major version and the same
   or an earlier minor version
 - Runtime mode (`standard`)
@@ -78,8 +78,8 @@ Example output in `standard` mode:
 
 ```text
 Seed4J CLI v0.0.1-SNAPSHOT
-Seed4J version: 3.0.0
-Seed4J API version: 3.0.0
+Seed4J engine: v3.0.0
+Seed4J API: v3.0.0
 Runtime mode: standard
 ```
 
@@ -711,7 +711,7 @@ If this file exists, it will be loaded automatically when the CLI starts.
 #### Module Sources
 
 The modules come from module sources: Maven artifacts such as `seed4j-core-modules` or an extension, or folders on
-disk. Without configuration, the CLI reads `com.seed4j:seed4j-core-modules` in the Seed4J version printed by
+disk. Without configuration, the CLI reads `com.seed4j:seed4j-core-modules` in the Seed4J engine version printed by
 `seed4j --version`, resolved from Maven Central the first time and then from the local Maven repository.
 
 Declare the sources in `~/.config/seed4j-cli/config.yml`:

@@ -45,7 +45,7 @@ class PreSpringBootstrapCompositionTest {
       );
       assertThat(outputCaptor.getStandardOutput())
         .contains("Seed4J CLI v")
-        .contains("Seed4J version:")
+        .contains("Seed4J engine: v")
         .contains("Runtime mode: standard")
         .doesNotContain("Distribution ID")
         .doesNotContain("Distribution version");

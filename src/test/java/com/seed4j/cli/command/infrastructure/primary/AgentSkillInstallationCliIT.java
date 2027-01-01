@@ -243,7 +243,6 @@ class AgentSkillInstallationCliIT {
     command.addAll(options);
     ProcessBuilder builder = new ProcessBuilder(command);
     builder.environment().putAll(localSourcesResolution(temporaryDirectory));
-    builder.environment().put("LOGGING_LEVEL_ROOT", "ERROR");
     Process process = builder
       .directory(temporaryDirectory.resolve("project").toFile())
       .redirectOutput(stdout.toFile())

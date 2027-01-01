@@ -47,7 +47,7 @@ class Seed4JCommandsFactoryEngineTest {
 
     return new Seed4JCommandsFactory(
       List.of(list, sources, new ExtensionCommand()),
-      new Seed4JVersionProvider("1", "2", "3", distribution),
+      new Seed4JVersionProvider("1", "2", distribution),
       distribution,
       engine
     );

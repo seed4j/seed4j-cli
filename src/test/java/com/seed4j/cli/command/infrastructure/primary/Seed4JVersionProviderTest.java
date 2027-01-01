@@ -11,6 +11,7 @@ import com.seed4j.cli.command.domain.distribution.ReleaseChannel;
 import com.seed4j.cli.command.domain.distribution.Seed4JDependencyCoordinate;
 import com.seed4j.cli.command.domain.distribution.Seed4JModuleAvailability;
 import com.seed4j.cli.command.domain.distribution.Seed4JUpstreamCommit;
+import com.seed4j.engine.Seed4JEngine;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -23,16 +24,15 @@ class Seed4JVersionProviderTest {
     Seed4JVersionProvider provider = new Seed4JVersionProvider(
       "1.2.0",
       "3.0.0",
-      "3.1.0",
       new DistributionMetadataApplicationService(DistributionMetadata::stable)
     );
 
     assertThat(provider.getVersion()).containsExactly(
       """
       Seed4J CLI v1.2.0
-      Seed4J version: 3.0.0
-      Seed4J API version: 3.1.0
-      Runtime mode: standard"""
+      Seed4J engine: v3.0.0
+      Seed4J API: v%s
+      Runtime mode: standard""".formatted(Seed4JEngine.apiVersion())
     );
   }
 
@@ -41,7 +41,6 @@ class Seed4JVersionProviderTest {
     Seed4JVersionProvider provider = new Seed4JVersionProvider(
       "3.0.0-experimental.1",
       "",
-      "3.1.0",
       new DistributionMetadataApplicationService(Seed4JVersionProviderTest::experimental)
     );
 
@@ -49,23 +48,11 @@ class Seed4JVersionProviderTest {
       """
       Seed4J CLI v3.0.0-experimental.1
       Release channel: experimental
-      Seed4J version: 3.0.1-main.20260907.055800.0123456789ab-SNAPSHOT
-      Seed4J API version: 3.1.0
+      Seed4J engine: v3.0.1-main.20260907.055800.0123456789ab-SNAPSHOT
+      Seed4J API: v%s
       Seed4J upstream commit: 0123456789abcdef0123456789abcdef01234567
-      Runtime mode: standard"""
+      Runtime mode: standard""".formatted(Seed4JEngine.apiVersion())
     );
-  }
-
-  @Test
-  void shouldPrintAnUnknownApiVersion() {
-    Seed4JVersionProvider provider = new Seed4JVersionProvider(
-      "1.2.0",
-      "3.0.0",
-      " ",
-      new DistributionMetadataApplicationService(DistributionMetadata::stable)
-    );
-
-    assertThat(provider.getVersion()[0]).contains("Seed4J API version: unknown");
   }
 
   private static DistributionMetadata experimental() {
